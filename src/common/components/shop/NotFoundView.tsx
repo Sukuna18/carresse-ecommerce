@@ -17,7 +17,7 @@ export default function NotFoundView({
           404
         </span>
         <span className="absolute inset-0 grid place-items-center">
-          <span className="grid h-20 w-20 place-items-center rounded-3xl bg-shop-accent text-white shadow-[0_18px_40px_-14px_rgba(232,67,46,0.7)] sm:h-24 sm:w-24">
+          <span className="grid h-20 w-20 place-items-center rounded-3xl bg-shop-accent text-white shadow-[0_18px_40px_-14px_color-mix(in_srgb,var(--shop-accent)_70%,transparent)] sm:h-24 sm:w-24">
             <PackageSearch size={40} strokeWidth={1.8} />
           </span>
         </span>

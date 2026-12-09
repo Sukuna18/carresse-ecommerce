@@ -115,7 +115,7 @@ export default function InstallPrompt() {
         aboveBuyBar ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
       }`}
     >
-      <div className="flex items-center gap-3 rounded-[20px] border border-black/10 bg-white/95 p-3 pr-2 shadow-[0_18px_40px_rgba(17,17,17,0.18)] backdrop-blur-md">
+      <div className="flex items-center gap-3 rounded-[20px] border border-black/10 bg-white/95 p-3 pr-2 shadow-[0_18px_40px_color-mix(in_srgb,var(--shop-ink)_18%,transparent)] backdrop-blur-md">
         <Image src="/icons/icon-192.png" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-[13px]" />
         <div className="min-w-0 flex-1">
           <p className="text-[0.92rem] font-bold leading-tight text-shop-ink">Installez l&apos;application {BRAND.shortName}</p>

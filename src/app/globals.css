@@ -176,16 +176,19 @@
 
 /* ─── Boutique — design system (couleurs de marque : src/config/brand.ts) ─── */
 :root {
-  --shop-bg: #f5f5f3;
+  --shop-bg: #faf7f2;
   --shop-surface: #ffffff;
-  --shop-ink: #111111;
-  --shop-ink-soft: #3f3f46;
-  --shop-muted: #71717a;
-  --shop-line: #e7e5e4;
-  --shop-accent: #e8432e;
-  --shop-accent-dark: #c9331f;
-  --shop-accent-soft: #fdece9;
-  --shop-deal: #ffd43b;
+  --shop-ink: #453438;
+  /* Nuances de texte et filets dérivées de l'encre et du fond (suivent brand.ts). */
+  --shop-ink-soft: color-mix(in srgb, var(--shop-ink) 82%, white);
+  --shop-muted: color-mix(in srgb, var(--shop-ink) 62%, white);
+  --shop-line: color-mix(in srgb, var(--shop-nude) 75%, white);
+  --shop-accent: #916477;
+  --shop-accent-dark: #74505f;
+  --shop-accent-soft: #f2dde2;
+  --shop-gold: #b39772;
+  --shop-nude: #e8d9ce;
+  --shop-deal: var(--shop-gold);
   --shop-success: #15803d;
 }
 
@@ -199,6 +202,8 @@
   --color-shop-accent: var(--shop-accent);
   --color-shop-accent-dark: var(--shop-accent-dark);
   --color-shop-accent-soft: var(--shop-accent-soft);
+  --color-shop-gold: var(--shop-gold);
+  --color-shop-nude: var(--shop-nude);
   --color-shop-deal: var(--shop-deal);
   --color-shop-success: var(--shop-success);
 }

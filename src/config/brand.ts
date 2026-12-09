@@ -13,19 +13,26 @@
  */
 export const BRAND = {
   /** Nom affiché partout (titre des pages, factures, app installée). */
-  name: "Carresse",
+  name: "Caresse",
   /** Nom court sous l'icône de l'app (12 caractères max conseillés). */
-  shortName: "Carresse",
+  shortName: "Caresse",
   /** Logo texte : `wordmark` suivi d'un point de la couleur d'accent (« maboutique. »). */
-  wordmark: "carresse",
+  wordmark: "CARESSE",
+  /** Afficher le point d'accent après le logo texte et le monogramme. */
+  wordmarkDot: false,
+  /**
+   * Logo image (facultatif, null pour le logo texte). Fichiers PNG transparents d'une seule
+   * couleur dans public/ : le site les teinte lui-même (doré, blanc sur fond sombre).
+   */
+  logo: { emblem: "/brand/emblem.png", wordmark: "/brand/wordmark.png" } as { emblem: string; wordmark: string } | null,
   /** Lettre(s) de l'icône d'app (« m. »). */
-  monogram: "c",
+  monogram: "C",
   /** Accroche (page d'accueil, écran de lancement, partage). */
-  tagline: "Parfums et senteurs, livrés chez vous",
+  tagline: "Un souffle d’amour sur vos cheveux",
   /** Description SEO par défaut. */
-  description: "Parfums, eaux de parfum et senteurs : commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
+  description: "CARESSE, maison de beauté capillaire : soins pour cheveux tout en douceur. Commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
   /** Présentation courte (pied de page). */
-  about: "Des parfums sélectionnés pour vous et livrés chez vous. Commandez en quelques clics, suivez votre colis en temps réel.",
+  about: "CARESSE, par AURA CARESSE : une maison de beauté qui célèbre la féminité, la douceur et l’élégance. Un souffle d’amour sur vos cheveux, livré chez vous.",
 
   /** Ville et pays (factures, étiquettes, pied de page). */
   city: "Dakar, Sénégal",
@@ -35,18 +42,23 @@ export const BRAND = {
   /** WhatsApp de la boutique (remplaçable par NEXT_PUBLIC_SHOP_WHATSAPP). */
   whatsapp: "+221 77 000 00 00",
   /** Adresse publique par défaut (remplaçable par NEXT_PUBLIC_APP_URL). */
-  defaultUrl: "https://example.com",
+  defaultUrl: "https://auracaresse.com",
 
   /** Couleurs de la boutique (boutons, prix promo, badges…). */
   colors: {
-    /** Couleur d'accent (logo, promos, boutons secondaires). */
-    accent: "#e8432e",
-    accentDark: "#c9331f",
-    accentSoft: "#fdece9",
-    /** Encre : textes, boutons principaux, pied de page, icône d'app. */
-    ink: "#111111",
-    /** Fond des pages. */
-    background: "#f5f5f3",
+    /** Couleur d'accent : vieux rose (boutons, éléments interactifs, promos). */
+    accent: "#916477",
+    accentDark: "#74505f",
+    /** Rose poudré : couleur principale de la marque (fonds doux, badges). */
+    accentSoft: "#f2dde2",
+    /** Encre : brun profond (textes, boutons principaux, pied de page, icône d'app). */
+    ink: "#453438",
+    /** Fond des pages : blanc ivoire. */
+    background: "#faf7f2",
+    /** Doré champagne : logo, détails et finitions. */
+    gold: "#b39772",
+    /** Beige nude : sections secondaires. */
+    nude: "#e8d9ce",
   },
 
   /**

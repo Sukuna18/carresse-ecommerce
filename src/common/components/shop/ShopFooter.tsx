@@ -47,13 +47,13 @@ function FooterPayments() {
 export default function ShopFooter() {
   return (
     <footer className="mt-16">
-      <div className="pb-12">
+      <div className="bg-shop-nude/50 py-10">
         <TrustBar />
       </div>
       <div className="bg-shop-ink text-white/70">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
           <div className="lg:col-span-2">
-            <Logo inverted />
+            <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed">
               {BRAND.about}
             </p>

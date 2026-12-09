@@ -15,7 +15,7 @@ async function main() {
   const products = await prisma.product.findMany();
 
   for (const c of collections) {
-    let matched = products.filter((p) => {
+    const matched = products.filter((p) => {
       if (c.slug === "nouveautes") return p.isNew;
       if (c.slug === "best-sellers") return p.isBestSeller;
       if (c.slug === "promos") return p.compareAt !== null;

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { BRAND } from "@/config/brand";
 import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { Loader2, Lock, X } from "lucide-react";
@@ -161,8 +162,8 @@ export default function CardPaymentSheet({
                 appearance: {
                   theme: "stripe",
                   variables: {
-                    colorPrimary: "#111111",
-                    colorText: "#111111",
+                    colorPrimary: BRAND.colors.ink,
+                    colorText: BRAND.colors.ink,
                     colorDanger: "#dc2626",
                     borderRadius: "12px",
                     fontFamily: "Inter, system-ui, sans-serif",

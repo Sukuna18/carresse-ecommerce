@@ -41,7 +41,7 @@ function invoiceEmail(order: InvoiceOrder) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f3;"><tr><td align="center" style="padding:28px 14px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;">
 <tr><td style="background:${BRAND.colors.ink};padding:24px 28px;text-align:center;">
-<div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${BRAND.wordmark}<span style="color:${BRAND.colors.accent};">.</span></div>
+<div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${BRAND.wordmark}${BRAND.wordmarkDot ? `<span style="color:${BRAND.colors.accent};">.</span>` : ""}</div>
 </td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Merci ${escapeHtml(order.prenom)} !</p>

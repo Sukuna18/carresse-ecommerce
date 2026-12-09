@@ -125,7 +125,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-[family-name:var(--font-display)] text-[1rem] font-bold text-[#1C1917]">
-            {BRAND.wordmark}<span className="text-shop-accent">.</span>
+            {BRAND.wordmark}{BRAND.wordmarkDot && <span className="text-shop-accent">.</span>}
           </span>
           <span className="truncate text-[0.74rem] text-[#78716C]">{user?.email ?? "Espace boutique"}</span>
         </span>

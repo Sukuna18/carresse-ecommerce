@@ -1,7 +1,7 @@
 import { BRAND } from "@/config/brand";
 import type { Metadata, Viewport } from "next";
 import { SITE_URL } from "@/lib/site";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Cormorant_Garamond, Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/common/components/ui/sonner";
 import NextTopLoader from "nextjs-toploader";
@@ -10,10 +10,11 @@ import StoreHydration from "@/common/components/layout/StoreHydration";
 import QueryProvider from "@/common/components/query-provider/QueryProvider";
 import { startupImages } from "@/lib/splash";
 
-const jakarta = Plus_Jakarta_Sans({
+// Titres : serif élégante, dans l'esprit du logo CARESSE.
+const display = Cormorant_Garamond({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["500", "600", "700"],
 });
 
 const inter = Inter({
@@ -46,7 +47,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: BRAND.colors.background,
   width: "device-width",
   initialScale: 1,
 };
@@ -67,11 +68,13 @@ export default function RootLayout({
           "--shop-accent-soft": BRAND.colors.accentSoft,
           "--shop-ink": BRAND.colors.ink,
           "--shop-bg": BRAND.colors.background,
+          "--shop-gold": BRAND.colors.gold,
+          "--shop-nude": BRAND.colors.nude,
         } as React.CSSProperties
       }
     >
       <body
-        className={`${jakarta.variable} ${inter.variable} antialiased`}
+        className={`${display.variable} ${inter.variable} antialiased`}
         suppressHydrationWarning
       >
         <Toaster />

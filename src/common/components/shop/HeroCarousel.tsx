@@ -21,9 +21,9 @@ export interface HeroSlide {
 
 const FALLBACK_SLIDES: HeroSlide[] = [
   {
-    id: 0, badge: "Nouvelle boutique", eyebrow: BRAND.name,
+    id: 0, badge: "Maison de beauté", eyebrow: BRAND.name,
     title: `${BRAND.tagline}.`,
-    copy: "Des milliers d'idées pour vous et votre maison, à prix doux. Commandez en quelques clics, suivez votre colis.",
+    copy: "Des soins capillaires tout en douceur, pour sublimer vos cheveux. Commandez en quelques clics, suivez votre colis.",
     image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=2000",
     primaryCtaLabel: "Voir les produits", primaryCtaHref: "/produits",
     secondaryCtaLabel: "Nouveautés", secondaryCtaHref: "/produits?sort=new",
@@ -61,20 +61,20 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           </div>
         ))}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10 sm:bg-gradient-to-r sm:from-black/80 sm:via-black/40 sm:to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-shop-bg/95 via-shop-bg/60 to-shop-bg/10 sm:bg-gradient-to-r sm:from-shop-bg/95 sm:via-shop-bg/55 sm:to-transparent" />
 
         <div className="absolute inset-0 flex items-end sm:items-center">
           <div key={slide.id} className="w-full max-w-2xl p-6 sm:p-12" style={{ animation: "fade-up 0.6s ease-out" }}>
             {(slide.badge || slide.eyebrow) && (
-              <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+              <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-shop-ink backdrop-blur">
                 <span className="h-1.5 w-1.5 rounded-full bg-shop-deal" />
                 {slide.badge ?? slide.eyebrow}
               </span>
             )}
-            <h1 className="font-display text-[1.9rem] font-extrabold leading-[1.05] tracking-tight text-white sm:text-[2.8rem] lg:text-[3.4rem]">
+            <h1 className="font-display text-[1.9rem] font-extrabold leading-[1.05] tracking-tight text-shop-ink sm:text-[2.8rem] lg:text-[3.4rem]">
               {slide.title}
             </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/80 sm:mt-4 sm:text-base">{slide.copy}</p>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-shop-ink-soft sm:mt-4 sm:text-base">{slide.copy}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href={slide.primaryCtaHref ?? "/produits"}
@@ -85,7 +85,7 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
               {slide.secondaryCtaLabel && (
                 <Link
                   href={slide.secondaryCtaHref ?? "/produits?sort=new"}
-                  className="rounded-full bg-white px-6 py-3 text-sm font-bold text-shop-ink transition-colors hover:bg-shop-bg"
+                  className="rounded-full bg-white px-6 py-3 text-sm font-bold text-shop-ink ring-1 ring-shop-line transition-colors hover:bg-shop-bg"
                 >
                   {slide.secondaryCtaLabel}
                 </Link>
@@ -109,7 +109,7 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                 <button
                   key={s.id}
                   onClick={() => setCurrent(i)}
-                  className={"h-1.5 rounded-full transition-all " + (i === current ? "w-7 bg-white" : "w-1.5 bg-white/50")}
+                  className={"h-1.5 rounded-full transition-all " + (i === current ? "w-7 bg-shop-ink" : "w-1.5 bg-shop-ink/30")}
                   aria-label={`Slide ${i + 1}`}
                 />
               ))}

@@ -55,17 +55,17 @@ export default function CollectionDetailContent({ slug }: { slug: string }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <div className="relative mb-8 h-[180px] overflow-hidden rounded-2xl bg-shop-ink sm:h-[240px]">
-        {info?.image && <Image src={info.image} alt="" fill priority className="object-cover opacity-80" sizes="(max-width: 1280px) 100vw, 1280px" />}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent" />
+      <div className="relative mb-8 h-[180px] overflow-hidden rounded-2xl bg-shop-nude sm:h-[240px]">
+        {info?.image && <Image src={info.image} alt="" fill priority className="object-cover" sizes="(max-width: 1280px) 100vw, 1280px" />}
+        <div className="absolute inset-0 bg-gradient-to-r from-shop-bg/95 via-shop-bg/60 to-transparent" />
         <div className="absolute inset-0 flex flex-col justify-end p-6 sm:justify-center sm:p-10">
-          <nav className="mb-2 text-xs text-white/70">
-            <Link href="/" className="hover:text-white">Accueil</Link>
+          <nav className="mb-2 text-xs text-shop-muted">
+            <Link href="/" className="hover:text-shop-ink">Accueil</Link>
             <span className="mx-1.5">/</span>
-            <Link href="/collections" className="hover:text-white">Catégories</Link>
+            <Link href="/collections" className="hover:text-shop-ink">Catégories</Link>
           </nav>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">{info?.name ?? "…"}</h1>
-          {info?.description && <p className="mt-2 max-w-lg text-sm text-white/80">{info.description}</p>}
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-shop-ink sm:text-4xl">{info?.name ?? "…"}</h1>
+          {info?.description && <p className="mt-2 max-w-lg text-sm text-shop-ink-soft">{info.description}</p>}
         </div>
       </div>
 

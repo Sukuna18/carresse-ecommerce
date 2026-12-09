@@ -75,8 +75,8 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     const width = right - left;
 
     // En-tête : logo « shop. » + coordonnées / « Facture » à droite
-    doc.fillColor(INK).font("Helvetica-Bold").fontSize(28).text(BRAND.wordmark, left, 44, { continued: true });
-    doc.fillColor(ACCENT).text(".");
+    doc.fillColor(INK).font("Helvetica-Bold").fontSize(28).text(BRAND.wordmark, left, 44, { continued: BRAND.wordmarkDot });
+    if (BRAND.wordmarkDot) doc.fillColor(ACCENT).text(".");
     doc.moveDown(0.3).fillColor(SOFT).font("Helvetica").fontSize(8.5);
     doc.text(SHOP_CITY);
     if (SHOP_WHATSAPP) doc.text(`WhatsApp ${SHOP_WHATSAPP}`);

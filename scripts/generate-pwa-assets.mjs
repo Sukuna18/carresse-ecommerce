@@ -12,11 +12,30 @@ const devices = JSON.parse(readFileSync("src/lib/splash-devices.json", "utf8"));
 
 const INK = BRAND.colors.ink;
 const ACCENT = BRAND.colors.accent;
-const SHOP_BG = "#ffffff";
+const SHOP_BG = BRAND.colors.background;
+const GOLD = BRAND.colors.gold ?? ACCENT;
 const ADMIN_BG = BRAND.colors.ink;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const MONO = esc(BRAND.monogram);
 const WORD = esc(BRAND.wordmark);
+const DOT = BRAND.wordmarkDot ? '<span class="dot">.</span>' : "";
+
+// Logo image (BRAND.logo) : PNG transparent d'une couleur, teinté ici par masque CSS.
+const dataUrl = (file) => `data:image/png;base64,${readFileSync(`public${file}`).toString("base64")}`;
+const EMBLEM = BRAND.logo ? dataUrl(BRAND.logo.emblem) : null;
+const WORDMARK = BRAND.logo ? dataUrl(BRAND.logo.wordmark) : null;
+const mask = (src, w, h, color, extra = "") =>
+  `<div style="width:${Math.round(w)}px;height:${Math.round(h)}px;background:${color};-webkit-mask:url(${src}) center/contain no-repeat;mask:url(${src}) center/contain no-repeat;${extra}"></div>`;
+/** Monogramme : emblème du logo s'il existe, sinon lettre(s) + point. */
+const mark = (size, color, dotColor) =>
+  EMBLEM
+    ? mask(EMBLEM, size * 0.85, size, color)
+    : `<div class="logo" style="color:${color};font-size:${Math.round(size)}px;margin-top:-${Math.round(size * 0.08)}px">${MONO}${BRAND.wordmarkDot ? `<span style="color:${dotColor}">.</span>` : ""}</div>`;
+/** Logo texte : image du logo s'il existe, sinon texte. */
+const word = (size, color, extra = "") =>
+  WORDMARK
+    ? mask(WORDMARK, size * 5.4 * 0.62, size * 0.62, color, extra)
+    : `<div class="logo" style="color:${color};font-size:${Math.round(size * 0.62)}px;${extra}">${WORD}${DOT}</div>`;
 
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;800&display=block">`;
 const page = (body, bg) => `<!doctype html><html><head>${FONTS}<style>
@@ -30,7 +49,7 @@ const page = (body, bg) => `<!doctype html><html><head>${FONTS}<style>
 const shopIcon = (px, safe) =>
   page(
     `<div style="width:${px}px;height:${px}px;display:flex;align-items:center;justify-content:center;background:${INK}">
-       <div class="logo" style="color:#fff;font-size:${Math.round(px * (safe ? 0.5 : 0.62))}px;margin-top:-${Math.round(px * 0.05)}px">${MONO}<span class="dot">.</span></div>
+       ${mark(px * (safe ? 0.42 : 0.52), EMBLEM ? GOLD : "#fff", ACCENT)}
      </div>`,
     INK,
   );
@@ -40,7 +59,7 @@ const adminIcon = (px, safe) => {
   const inner = safe ? px * 0.62 : px * 0.8;
   return page(
     `<div style="width:${px}px;height:${px}px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${ACCENT}">
-       <div class="logo" style="color:#fff;font-size:${Math.round(inner * 0.62)}px;margin-top:-${Math.round(inner * 0.06)}px">${MONO}<span style="color:${INK}">.</span></div>
+       ${mark(inner * 0.56, "#fff", INK)}
        <div style="margin-top:${Math.round(inner * 0.04)}px;background:${INK};color:#fff;font-weight:800;letter-spacing:.14em;font-size:${Math.round(inner * 0.13)}px;padding:${Math.round(inner * 0.025)}px ${Math.round(inner * 0.09)}px ${Math.round(inner * 0.025)}px ${Math.round(inner * 0.11)}px;border-radius:999px">ADMIN</div>
      </div>`,
     ACCENT,
@@ -50,11 +69,11 @@ const adminIcon = (px, safe) => {
 const shopSplash = (w) => {
   const logo = Math.round(Math.min(112, w * 0.26));
   return page(
-    `<div style="width:${Math.round(logo * 1.45)}px;height:${Math.round(logo * 1.45)}px;border-radius:${Math.round(logo * 0.34)}px;background:${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(17,17,17,.18)">
-       <div class="logo" style="color:#fff;font-size:${Math.round(logo * 0.9)}px;margin-top:-${Math.round(logo * 0.08)}px">${MONO}<span class="dot">.</span></div>
+    `<div style="width:${Math.round(logo * 1.45)}px;height:${Math.round(logo * 1.45)}px;border-radius:${Math.round(logo * 0.34)}px;background:${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.18)">
+       ${mark(logo * 0.85, EMBLEM ? GOLD : "#fff", ACCENT)}
      </div>
-     <div class="logo" style="margin-top:${Math.round(logo * 0.42)}px;color:${INK};font-size:${Math.round(logo * 0.62)}px">${WORD}<span class="dot">.</span></div>
-     <div style="margin-top:${Math.round(logo * 0.18)}px;max-width:${Math.round(w * 0.8)}px;color:rgba(17,17,17,.55);font-weight:500;font-size:${Math.round(logo * 0.2)}px">${esc(BRAND.tagline)}</div>`,
+     ${word(logo, EMBLEM ? GOLD : INK, `margin-top:${Math.round(logo * 0.42)}px`)}
+     <div style="margin-top:${Math.round(logo * 0.18)}px;max-width:${Math.round(w * 0.8)}px;color:${INK};opacity:.6;font-weight:500;font-size:${Math.round(logo * 0.2)}px">${esc(BRAND.tagline)}</div>`,
     SHOP_BG,
   );
 };
@@ -62,7 +81,7 @@ const shopSplash = (w) => {
 const adminSplash = (w) => {
   const logo = Math.round(Math.min(112, w * 0.26));
   return page(
-    `<div class="logo" style="color:#fff;font-size:${Math.round(logo * 0.75)}px">${WORD}<span class="dot">.</span></div>
+    `${word(logo * 1.2, EMBLEM ? GOLD : "#fff")}
      <div style="margin-top:${Math.round(logo * 0.26)}px;background:${ACCENT};color:#fff;font-weight:800;letter-spacing:.3em;font-size:${Math.round(logo * 0.17)}px;padding:${Math.round(logo * 0.07)}px ${Math.round(logo * 0.22)}px ${Math.round(logo * 0.07)}px ${Math.round(logo * 0.28)}px;border-radius:999px">ADMIN</div>
      <div style="margin-top:${Math.round(logo * 0.3)}px;color:rgba(255,255,255,.55);font-weight:500;font-size:${Math.round(logo * 0.2)}px">Belle journée de ventes</div>`,
     ADMIN_BG,
@@ -133,7 +152,7 @@ writeFileSync(
 </head>
 <body>
   <div>
-    <div class="logo">${WORD}<span>.</span></div>
+    ${WORDMARK ? mask(WORDMARK, 216, 40, GOLD, "margin:0 auto") : `<div class="logo">${WORD}${BRAND.wordmarkDot ? "<span>.</span>" : ""}</div>`}
     <p>Pas de connexion internet pour le moment. Vérifiez votre réseau, puis réessayez.</p>
     <button onclick="location.reload()">Réessayer</button>
   </div>

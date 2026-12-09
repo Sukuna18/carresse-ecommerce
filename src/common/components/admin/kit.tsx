@@ -397,7 +397,7 @@ export function BtnLink({
 /* ─── Forms ───────────────────────────────────────────────────────────────── */
 
 const INPUT_CLASS =
-  "w-full rounded-xl border border-[#E2DBD6] bg-white px-3.5 text-[0.95rem] font-medium text-[#1C1917] outline-none transition placeholder:font-normal placeholder:text-[#A8A29E] focus:border-shop-accent focus:shadow-[0_0_0_3px_rgba(232,67,46,0.12)]";
+  "w-full rounded-xl border border-[#E2DBD6] bg-white px-3.5 text-[0.95rem] font-medium text-[#1C1917] outline-none transition placeholder:font-normal placeholder:text-[#A8A29E] focus:border-shop-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--shop-accent)_12%,transparent)]";
 
 export function Field({
   label,
@@ -449,7 +449,7 @@ export function SearchField({
   placeholder?: string;
 }) {
   return (
-    <label className="flex h-12 min-h-12 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-2xl border border-[#E7E1DC] bg-white px-3.5 focus-within:border-shop-accent focus-within:shadow-[0_0_0_3px_rgba(232,67,46,0.1)]">
+    <label className="flex h-12 min-h-12 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-2xl border border-[#E7E1DC] bg-white px-3.5 focus-within:border-shop-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--shop-accent)_10%,transparent)]">
       <Search className="h-[18px] w-[18px] shrink-0 text-[#78716C]" />
       <input
         type="search"

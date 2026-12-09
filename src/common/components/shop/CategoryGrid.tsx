@@ -21,14 +21,14 @@ export function CategoryTile({ c }: { c: Collection }) {
         src={c.image}
         alt=""
         fill
-        className="object-cover opacity-90 transition-transform duration-500 group-hover:scale-[1.06]"
+        className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-shop-bg/90 via-shop-bg/0 via-45% to-transparent" />
       <div className="relative p-3 sm:p-4">
-        <p className="font-display text-[0.95rem] font-bold leading-tight text-white">{c.name}</p>
+        <p className="font-display text-[0.95rem] font-bold leading-tight text-shop-ink">{c.name}</p>
         {typeof c.productCount === "number" && (
-          <p className="mt-0.5 text-[0.72rem] font-medium text-white/75">
+          <p className="mt-0.5 text-[0.72rem] font-medium text-shop-muted">
             {c.productCount} produit{c.productCount > 1 ? "s" : ""}
           </p>
         )}

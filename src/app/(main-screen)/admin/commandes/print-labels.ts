@@ -38,7 +38,7 @@ async function labelHtml(order: Order, origin: string) {
 
   return `<section class="label">
     <header>
-      <div class="logo">${escapeHtml(BRAND.wordmark)}<span>.</span></div>
+      <div class="logo">${escapeHtml(BRAND.wordmark)}${BRAND.wordmarkDot ? "<span>.</span>" : ""}</div>
       <div class="mode mode-${escapeHtml(order.livraison)}">${escapeHtml(mode.toUpperCase())}</div>
     </header>
 

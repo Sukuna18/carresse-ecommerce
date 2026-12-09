@@ -22,10 +22,31 @@ interface NavCollection {
   productCount: number;
 }
 
+/** Image de logo teintée par CSS (masque) : une seule couleur, celle de `className`. */
+function LogoMask({ src, ratio, className }: { src: string; ratio: number; className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={"block shrink-0 " + className}
+      style={{ aspectRatio: ratio, maskImage: `url(${src})`, WebkitMaskImage: `url(${src})`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }}
+    />
+  );
+}
+
 export function Logo({ inverted = false }: { inverted?: boolean }) {
+  if (BRAND.logo) {
+    const tint = inverted ? "bg-white" : "bg-shop-gold";
+    return (
+      <span className="flex items-center gap-2" role="img" aria-label={BRAND.name}>
+        <LogoMask src={BRAND.logo.emblem} ratio={378 / 423} className={"h-8 sm:h-9 " + tint} />
+        <LogoMask src={BRAND.logo.wordmark} ratio={816 / 151} className={"h-[1.05rem] sm:h-[1.2rem] " + tint} />
+      </span>
+    );
+  }
   return (
     <span className={"font-display text-[1.45rem] font-extrabold leading-none tracking-tight sm:text-[1.6rem] " + (inverted ? "text-white" : "text-shop-ink")}>
-      {BRAND.wordmark}<span className="text-shop-accent">.</span>
+      {BRAND.wordmark}
+      {BRAND.wordmarkDot && <span className="text-shop-accent">.</span>}
     </span>
   );
 }
@@ -85,7 +106,7 @@ export default function ShopHeader() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-shop-line bg-white/95 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-shop-line bg-shop-bg/95 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:h-[72px] sm:gap-6 sm:px-6 lg:px-8">
           <button
             onClick={() => setMenuOpen(true)}

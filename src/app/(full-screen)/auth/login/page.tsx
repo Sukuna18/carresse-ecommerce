@@ -56,10 +56,10 @@ export default function LoginPage() {
       <div className="w-full max-w-[400px]">
         <div className="mb-7 flex flex-col items-center text-center">
           <span className="grid h-14 w-14 place-items-center rounded-[16px] bg-[#1C1917] font-[family-name:var(--font-display)] text-[1.3rem] font-extrabold text-white shadow-[0_12px_28px_rgba(28,25,23,0.25)]">
-            {BRAND.monogram}<span className="text-shop-accent">.</span>
+            {BRAND.monogram}{BRAND.wordmarkDot && <span className="text-shop-accent">.</span>}
           </span>
           <p className="mt-4 font-[family-name:var(--font-display)] text-[1.5rem] font-bold leading-tight text-[#1C1917]">
-            {BRAND.wordmark}<span className="text-shop-accent">.</span>
+            {BRAND.wordmark}{BRAND.wordmarkDot && <span className="text-shop-accent">.</span>}
           </p>
           <p className="mt-0.5 text-[0.88rem] text-[#78716C]">Espace boutique</p>
         </div>
