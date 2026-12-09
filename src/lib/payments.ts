@@ -2,17 +2,19 @@
  * Moyens de paiement de la boutique. Tout se paie en ligne :
  *  - mobile money « manuel » (Wave, Orange Money) : le client paie dans son app via
  *    le lien / numéro marchand, envoie la capture du reçu, l'admin valide ;
- *  - carte bancaire (Stripe), si les clés Stripe sont dans .env.
+ *  - carte bancaire (Stripe), si les clés Stripe sont dans .env ;
+ *  - PayPal (compte PayPal ou carte, payé en euros), si les clés PayPal sont dans .env.
  * Chaque moyen n'apparaît au checkout que s'il est configuré (Admin → Réglages).
  */
 export type ManualMethod = "wave" | "orange_money";
-export type PaymentMethod = ManualMethod | "card";
+export type PaymentMethod = ManualMethod | "card" | "paypal";
 export const MANUAL_METHODS: ManualMethod[] = ["wave", "orange_money"];
 
 export const PAYMENT_LABELS: Record<string, string> = {
   wave: "Wave",
   orange_money: "Orange Money",
   card: "Carte bancaire",
+  paypal: "PayPal",
 };
 
 /** Couleurs et logo de chaque app de mobile money (fenêtre de paiement, boutons). */
@@ -55,8 +57,9 @@ export function manualPaymentInfo(settings: PaymentSettings, method: ManualMetho
 }
 
 /** Moyens proposés au checkout, dans l'ordre d'affichage. */
-export function enabledMethods(settings: PaymentSettings, cardEnabled: boolean): PaymentMethod[] {
+export function enabledMethods(settings: PaymentSettings, cardEnabled: boolean, paypalEnabled = false): PaymentMethod[] {
   const methods: PaymentMethod[] = MANUAL_METHODS.filter((m) => manualPaymentInfo(settings, m, 0) != null);
   if (cardEnabled) methods.push("card");
+  if (paypalEnabled) methods.push("paypal");
   return methods;
 }

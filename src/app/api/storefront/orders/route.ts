@@ -14,6 +14,7 @@ import { evaluatePromo } from "@/lib/storefront/promo";
 import { BRAND } from "@/config/brand";
 import { deliveryChargedOnline, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
+import { paypalConfigured } from "@/lib/paypal";
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -32,7 +33,7 @@ const orderSchema = z.object({
   /** Option de livraison choisie (identifiant de zone, ou « express » / « fret »). */
   livraison: text(60).min(1),
   // Tout se paie en ligne : mobile money (Wave, Orange Money) ou carte bancaire (Stripe).
-  paiement: z.enum(["wave", "orange_money", "card"]),
+  paiement: z.enum(["wave", "orange_money", "card", "paypal"]),
   promoCodeId: z.coerce.number().int().positive().nullish(),
   /** Clé de la tentative de checkout (panier abandonné → récupéré). */
   draftKey: z.string().regex(/^[A-Za-z0-9_-]{16,80}$/).nullish(),
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
   const settings = await getShopSettings();
   // Seuls les moyens configurés (Admin → Réglages, clés Stripe) sont acceptés.
   const cardEnabled = stripeConfigured && Boolean(process.env.STRIPE_PUBLISHABLE_KEY);
-  if (!enabledMethods(settings, cardEnabled).includes(body.paiement)) {
+  if (!enabledMethods(settings, cardEnabled, paypalConfigured()).includes(body.paiement)) {
     return NextResponse.json({ message: "Ce moyen de paiement n'est pas disponible. Choisissez-en un autre." }, { status: 400 });
   }
 

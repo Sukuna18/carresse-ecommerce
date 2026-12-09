@@ -3,6 +3,7 @@ import { stripeConfigured } from "@/lib/stripe";
 import { getShopSettings } from "@/lib/shop-settings";
 import { currencyForCountry } from "@/lib/currency";
 import { enabledMethods } from "@/lib/payments";
+import { paypalConfigured } from "@/lib/paypal";
 
 /**
  * Réglages publics de la vitrine : livraison (mode, zones, tarifs), moyens de
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
       country,
       currency: currencyForCountry(country),
       cardPayments,
-      paymentMethods: enabledMethods(settings, cardPayments),
+      paymentMethods: enabledMethods(settings, cardPayments, paypalConfigured()),
       // Clé publique Stripe (formulaire de carte intégré) : lue à l'exécution, pas au build.
       stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? null,
     },

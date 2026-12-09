@@ -13,7 +13,7 @@ export default function CheckoutConfirmation({
   orderToken?: string | null;
   prenom: string;
   /** Issue du paiement : mobile money (reçu envoyé / à envoyer) ou carte (payée / à payer). */
-  payment?: "manual-sent" | "manual-pending" | "card-paid" | "card-pending";
+  payment?: "manual-sent" | "manual-pending" | "card-paid" | "card-pending" | "paypal-opening" | "paypal-pending";
   /** Nom du moyen mobile money (« Wave », « Orange Money »). */
   manualLabel?: string;
 }) {
@@ -45,6 +45,12 @@ export default function CheckoutConfirmation({
         </p>
       ) : payment === "card-paid" ? (
         <p className="mt-4 max-w-md text-sm font-semibold text-shop-success">✓ Paiement par carte reçu. Merci !</p>
+      ) : payment === "paypal-opening" ? (
+        <p className="mt-4 max-w-md text-sm font-semibold text-shop-ink">Ouverture de PayPal pour le paiement…</p>
+      ) : payment === "paypal-pending" ? (
+        <p className="mt-4 max-w-md text-sm text-stone-600">
+          Le paiement PayPal n&apos;est pas terminé. Vous pouvez le faire depuis le suivi de votre commande.
+        </p>
       ) : payment === "card-pending" ? (
         <p className="mt-4 max-w-md text-sm text-stone-600">
           Le paiement par carte n&apos;est pas terminé. Vous pouvez le faire depuis le suivi de votre commande.
@@ -56,10 +62,10 @@ export default function CheckoutConfirmation({
           href={trackHref}
           className={
             "mt-7 flex min-h-14 w-full max-w-sm items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold text-white shadow-[0_10px_24px_-10px_rgba(0,0,0,0.45)] transition active:scale-[0.98] " +
-            (payment === "manual-pending" || payment === "card-pending" ? "bg-shop-accent hover:bg-shop-accent-dark" : "bg-shop-ink hover:bg-black")
+            (payment === "manual-pending" || payment === "card-pending" || payment === "paypal-pending" ? "bg-shop-accent hover:bg-shop-accent-dark" : "bg-shop-ink hover:bg-black")
           }
         >
-          {payment === "manual-pending" ? "📷 Envoyer la capture" : payment === "card-pending" ? "💳 Payer par carte" : "Suivre ma commande →"}
+          {payment === "manual-pending" ? "📷 Envoyer la capture" : payment === "card-pending" ? "💳 Payer par carte" : payment === "paypal-pending" ? "Payer avec PayPal" : "Suivre ma commande →"}
         </Link>
       ) : null}
       <p className="mt-3 max-w-sm text-xs text-stone-500">

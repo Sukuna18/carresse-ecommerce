@@ -1,6 +1,7 @@
 "use client";
 import CardPaymentSheet from "./CardPaymentSheet";
 import { CardBrands, StripeMark } from "./PaymentLogos";
+import { PayPalMark, goToPayPal, paypalEuros } from "./PayPalPayment";
 import { useStorefrontSettings } from "./CurrencySwitcher";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -156,6 +157,7 @@ export default function CheckoutContent() {
   });
   // Option et moyen choisis : le premier disponible tant que le client n'a rien choisi.
   const livraison = options.some((o) => o.id === form.livraison) ? form.livraison : (options[0]?.id ?? "");
+  const [paypalState, setPaypalState] = useState<"opening" | "pending" | null>(null);
   const methods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
   const paiement = (methods.includes(form.paiement as PaymentMethod) ? form.paiement : methods[0]) as PaymentMethod | undefined;
   const selectedOption = options.find((o) => o.id === livraison);
@@ -180,6 +182,16 @@ export default function CheckoutContent() {
       rememberOrder({ reference: placed.reference, token, total: Number(placed.total), createdAt: new Date().toISOString() });
       clearCart();
       clearDraftKey();
+      if (placed.paiement === "paypal") {
+        // PayPal : le client part payer sur la page PayPal, puis revient sur /paypal/retour.
+        setPaypalState("opening");
+        setStep("confirmation");
+        goToPayPal(placed.reference, token).catch((err: Error) => {
+          toastMessage(`${err.message} Vous pouvez payer depuis la page de votre commande.`, "error");
+          setPaypalState("pending");
+        });
+        return;
+      }
       if (placed.paiement === "card") {
         // Paiement par carte : formulaire Stripe dans une fenêtre, sans quitter le site.
         setCardSheet({ reference: placed.reference, token, total: Number(placed.total) });
@@ -263,7 +275,11 @@ export default function CheckoutContent() {
           prenom={placedPrenom || form.prenom}
           manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
           payment={
-            manual
+            paypalState === "opening"
+              ? "paypal-opening"
+              : paypalState === "pending"
+                ? "paypal-pending"
+                : manual
               ? "manual-pending"
               : manualOutcome === "sent"
                 ? "manual-sent"
@@ -460,7 +476,9 @@ export default function CheckoutContent() {
                   .map((id) =>
                     id === "card"
                       ? { id, label: "Carte bancaire", desc: "Paiement sécurisé par Stripe, sans quitter le site", logo: <StripeMark size={40} />, extra: <CardBrands size={20} /> }
-                      : { id, label: PAYMENT_LABELS[id], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
+                      : id === "paypal"
+                        ? { id, label: "PayPal", desc: `Compte PayPal ou carte bancaire · ${paypalEuros(total)} (1 € = 655,957 FCFA)`, logo: <PayPalMark size={40} />, extra: null }
+                        : { id, label: PAYMENT_LABELS[id], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
                   )
                   .map((m) => (
                   <label
@@ -510,6 +528,8 @@ export default function CheckoutContent() {
                     ? "Envoi en cours…"
                     : paiement === "card"
                       ? `Payer par carte · ${formatPrice(total)}`
+                      : paiement === "paypal"
+                        ? `Payer avec PayPal · ${paypalEuros(total)}`
                       : paiement
                         ? `Payer avec ${PAYMENT_LABELS[paiement]} · ${formatPrice(total)}`
                         : "Paiement indisponible"}

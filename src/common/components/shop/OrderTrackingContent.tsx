@@ -1,4 +1,5 @@
 "use client";
+import { PayPalButton } from "./PayPalPayment";
 import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { usePrice } from "@/store/useCurrencyStore";
@@ -149,11 +150,14 @@ export default function OrderTrackingContent({
   orderId,
   token,
   paymentReturn = null,
+  paypalCancelled = false,
 }: {
   orderId: string;
   token: string | null;
   /** Retour de la page de paiement Stripe : "ok" | "annule". */
   paymentReturn?: string | null;
+  /** Retour d'un paiement PayPal interrompu. */
+  paypalCancelled?: boolean;
 }) {
   const query = token ? `?t=${encodeURIComponent(token)}` : "";
   const { data, isLoading } = useFetch<{ order: Order }>(`order-${orderId}`, `/storefront/orders/${orderId}${query}`);
@@ -198,6 +202,13 @@ export default function OrderTrackingContent({
         </section>
       ) : null}
 
+      {order.paiement === "paypal" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && order.access === "full" ? (
+        <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
+          <h2 className="mb-3 text-base font-bold text-shop-ink">Paiement PayPal</h2>
+          <PayPalButton reference={order.reference} token={token} total={Number(order.total)} cancelled={paypalCancelled} />
+        </section>
+      ) : null}
+
       {manualPending ? (
         // Paiement mobile money encore à faire : c'est la première chose à voir (payer + envoyer la capture).
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
@@ -230,6 +241,9 @@ export default function OrderTrackingContent({
           <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Paiement</h3>
           <p className="mb-4 text-sm font-semibold text-shop-ink">{PAYMENT_LABELS[order.paiement] ?? order.paiement}</p>
           {isManualMethod(order.paiement) && !manualPending ? <ManualStatus order={order} token={token} onSent={refresh} /> : null}
+          {order.paiement === "paypal" && order.paymentStatus === "paid" ? (
+            <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement PayPal reçu</p>
+          ) : null}
           {order.paiement === "card" && order.paymentStatus === "paid" ? (
             <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement par carte reçu</p>
           ) : null}

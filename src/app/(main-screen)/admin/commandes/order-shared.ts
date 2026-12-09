@@ -176,6 +176,7 @@ export function paymentBadge(order: Pick<Order, "paiement" | "paymentStatus" | "
   if (order.paymentStatus === "paid") return { label: "Payée", tone: "green" };
   if (order.status === "CANCELLED") return null;
   if (order.paiement === "card") return { label: "Carte non payée", tone: "gray" };
+  if (order.paiement === "paypal") return { label: "PayPal non payé", tone: "gray" };
   if (order.paiement !== "wave" && order.paiement !== "orange_money") return null;
   if (order.paymentDeclaredAt) return { label: "Paiement à vérifier", tone: "blue" };
   return { label: `${order.paiement === "wave" ? "Wave" : "Orange Money"} non payé`, tone: "gray" };

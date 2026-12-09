@@ -216,6 +216,15 @@ function OrdersTab() {
                 💳 Payer par carte
               </Link>
             ) : null}
+            {o.paiement === "paypal" && o.paymentStatus !== "paid" && o.status !== "CANCELLED" ? (
+              <Link
+                href={`/commande/${encodeURIComponent(o.reference)}#paiement`}
+                className="mt-3 flex min-h-11 items-center justify-center rounded-full px-4 text-[0.8rem] font-extrabold"
+                style={{ backgroundColor: "#FFC439", color: "#003087" }}
+              >
+                Payer avec PayPal
+              </Link>
+            ) : null}
             <div className="mt-2 flex items-center justify-between">
               <span className="text-[0.85rem] font-bold text-shop-ink">{formatPrice(o.total)}</span>
               <Link href={`/commande/${encodeURIComponent(o.reference)}`} className="text-[0.72rem] font-semibold text-shop-accent hover:underline">

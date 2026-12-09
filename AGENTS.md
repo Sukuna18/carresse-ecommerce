@@ -117,6 +117,11 @@ save.mutate(body);
   Les réglages se font dans Admin → Réglages.
 - La **carte (Stripe)** s'affiche uniquement quand `STRIPE_SECRET_KEY` et
   `STRIPE_PUBLISHABLE_KEY` sont définies. Le webhook confirme le paiement.
+- **PayPal** (`src/lib/paypal.ts`, repris de nadirbeauty) s'affiche quand `PAYPAL_CLIENT_ID` et
+  `PAYPAL_CLIENT_SECRET` sont définies (`PAYPAL_ENV=live` pour les vrais paiements). Le client part
+  payer sur PayPal (compte ou carte) **en euros** au taux fixe 655,957, revient sur `/paypal/retour`,
+  et le serveur encaisse puis vérifie référence et montant avant de passer la commande payée.
+  `PAYPAL_WEBHOOK_ID` (facultatif) active la notification de secours `/api/storefront/paypal/webhook`.
 - `enabledMethods()` décide de ce qui est proposé. La route de commande refuse tout moyen non
   activé.
 - **Il n'y a pas de paiement à la livraison.** C'est un choix délibéré : ne l'ajoute pas.
