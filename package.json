@@ -18,8 +18,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "brand:assets": "tsx scripts/generate-pwa-assets.mjs",
-    "demo:images": "tsx scripts/generate-demo-images.mjs"
+    "brand:assets": "tsx scripts/generate-pwa-assets.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

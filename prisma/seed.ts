@@ -10,33 +10,58 @@ const adapter = new PrismaPg({
 });
 const prisma = new PrismaClient({ adapter });
 
-const img = (dir: string, name: string) => `/demo/${dir}/${name}.jpg`;
+/** Photo Unsplash (licence Unsplash : usage libre, hotlink recommandé). */
+const u = (id: string, w = 1000) => `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
+
+const PHOTOS = {
+  chanelN5: "1541643600914-78b084683601",
+  chanelN5Lit: "1610113233329-1c73b6f7fe98",
+  chanelN5Table: "1514348871858-1d3c20902571",
+  cocoMademoiselle: "1592945403244-b3fbafd7f539",
+  cocoMademoiselleAmbre: "1701291927826-c7775869d822",
+  cocoNoir: "1594035910387-fea47794261f",
+  cocoNoirRose: "1585386959984-a4155224a1ad",
+  chance: "1599342166997-58552e91d9f5",
+  chanceTendre: "1588177925144-2fd3e4e7ce57",
+  bleuDeChanel: "1523293182086-7651a899d37f",
+  missDior: "1678984633768-c4fd5a01732a",
+  missDiorPetit: "1458538977777-0549b2370168",
+  blackOpium: "1600612253971-422e7f7faeb6",
+  laVieEstBelle: "1613521140785-e85e427f8002",
+  acquaDiGio: "1619994403073-2cec844b8e63",
+  sunDiGioia: "1547887537-6158d64c35b3",
+  versaceEros: "1587017539504-67cfbddac569",
+};
+
+type Seeded = { slug: string; brand: string; gender: "Femme" | "Homme"; isNew: boolean; isBestSeller: boolean; compareAt: number | null };
 
 async function main() {
   // --- Collections (upsert par slug) ---
-  // Nouveautés / Best-sellers / Promos se remplissent d'après les drapeaux des produits ;
-  // les autres d'après la catégorie du produit (productCategory).
-  const collections = [
-    { slug: "nouveautes", name: "Nouveautés", description: "Les dernières créations de la maison.", productCategory: null, featured: true, sortOrder: 0, image: img("collections", "nouveautes") },
-    { slug: "best-sellers", name: "Best-sellers", description: "Les parfums préférés de nos clientes.", productCategory: null, featured: true, sortOrder: 1, image: img("collections", "best-sellers") },
-    { slug: "promos", name: "Promotions", description: "Nos parfums à prix doux, pour un temps limité.", productCategory: null, featured: false, sortOrder: 2, image: img("collections", "promos") },
-    { slug: "floraux", name: "Floraux", description: "Rose, jasmin, iris : des bouquets délicats et féminins.", productCategory: "Floral", featured: true, sortOrder: 3, image: img("collections", "floraux") },
-    { slug: "orientaux", name: "Orientaux & boisés", description: "Oud, santal, vanille : des sillages chauds et envoûtants.", productCategory: "Oriental", featured: true, sortOrder: 4, image: img("collections", "orientaux") },
-    { slug: "frais", name: "Frais & musqués", description: "Musc blanc, cèdre, fleur d’oranger : la douceur au quotidien.", productCategory: "Frais", featured: true, sortOrder: 5, image: img("collections", "frais") },
-    { slug: "brumes", name: "Brumes cheveux", description: "Un souffle d’amour sur vos cheveux, à vaporiser à tout moment.", productCategory: "Brume", featured: true, sortOrder: 6, image: img("collections", "brumes") },
-    { slug: "coffrets", name: "Coffrets cadeaux", description: "Des coffrets prêts à offrir, ou à s’offrir.", productCategory: "Coffret", featured: true, sortOrder: 7, image: img("collections", "coffrets") },
+  // Le seed relie les produits d'après `match` (relation directe lue par les pages collection).
+  const collections: { slug: string; name: string; description: string; productCategory: string | null; featured: boolean; sortOrder: number; image: string; match: (p: Seeded) => boolean }[] = [
+    { slug: "nouveautes", name: "Nouveautés", description: "Les derniers parfums arrivés en boutique.", productCategory: null, featured: true, sortOrder: 0, image: u(PHOTOS.missDior, 1200), match: (p) => p.isNew },
+    { slug: "best-sellers", name: "Best-sellers", description: "Les parfums préférés de nos clientes et clients.", productCategory: null, featured: true, sortOrder: 1, image: u(PHOTOS.cocoMademoiselle, 1200), match: (p) => p.isBestSeller },
+    { slug: "promos", name: "Promotions", description: "Vos parfums préférés à prix doux, pour un temps limité.", productCategory: null, featured: false, sortOrder: 2, image: u(PHOTOS.laVieEstBelle, 1200), match: (p) => p.compareAt !== null },
+    { slug: "parfums-femme", name: "Parfums femme", description: "Floraux, gourmands ou chyprés : les grands parfums féminins.", productCategory: "Femme", featured: true, sortOrder: 3, image: u(PHOTOS.chanelN5, 1200), match: (p) => p.gender === "Femme" },
+    { slug: "parfums-homme", name: "Parfums homme", description: "Frais, boisés ou ambrés : les incontournables masculins.", productCategory: "Homme", featured: true, sortOrder: 4, image: u(PHOTOS.bleuDeChanel, 1200), match: (p) => p.gender === "Homme" },
+    { slug: "chanel", name: "Chanel", description: "N°5, Coco Mademoiselle, Bleu de Chanel : les icônes de la maison.", productCategory: null, featured: true, sortOrder: 5, image: u(PHOTOS.chanelN5Lit, 1200), match: (p) => p.brand === "Chanel" },
+    { slug: "dior-ysl-lancome", name: "Dior, YSL & Lancôme", description: "Miss Dior, Black Opium, La Vie est Belle.", productCategory: null, featured: true, sortOrder: 6, image: u(PHOTOS.blackOpium, 1200), match: (p) => ["Dior", "Yves Saint Laurent", "Lancôme"].includes(p.brand) },
   ];
   for (const c of collections) {
-    await prisma.collection.upsert({ where: { slug: c.slug }, update: c, create: c });
+    const data = { slug: c.slug, name: c.name, description: c.description, productCategory: c.productCategory, featured: c.featured, sortOrder: c.sortOrder, image: c.image };
+    await prisma.collection.upsert({ where: { slug: c.slug }, update: data, create: data });
   }
+
+  // Anciennes collections de démo (visuels dessinés) : retirées.
+  await prisma.collection.deleteMany({ where: { slug: { in: ["floraux", "orientaux", "frais", "brumes", "coffrets"] } } });
 
   // --- Hero slides & spotlights (recréés pour ordre déterministe) ---
   await prisma.heroSlide.deleteMany();
   const heroSlides = [
-    { badge: "Nouvelle collection", eyebrow: "Maison CARESSE", title: "L’élégance en flacon", copy: "Des parfums doux et sensuels, pensés pour sublimer chaque instant.", image: img("hero", "hero-collection"), imagePosition: "center", primaryCtaLabel: "Découvrir", primaryCtaHref: "/produits", secondaryCtaLabel: "Les collections", secondaryCtaHref: "/collections", active: true, sortOrder: 0 },
-    { badge: "Best-seller", eyebrow: "Coup de cœur", title: "Oud Ambré, le sillage signature", copy: "Un accord chaud d’oud et d’ambre, adouci d’une touche de vanille.", image: img("hero", "hero-oud"), imagePosition: "center", primaryCtaLabel: "Voir le parfum", primaryCtaHref: "/produits/oud-ambre", secondaryCtaLabel: "Orientaux & boisés", secondaryCtaHref: "/collections/orientaux", active: true, sortOrder: 1 },
-    { badge: "Coffrets", eyebrow: "Idées cadeaux", title: "Des coffrets prêts à offrir", copy: "Trios découverte et coffrets signature, emballés avec soin.", image: img("hero", "hero-coffrets"), imagePosition: "center", primaryCtaLabel: "Voir les coffrets", primaryCtaHref: "/collections/coffrets", secondaryCtaLabel: null, secondaryCtaHref: null, active: true, sortOrder: 2 },
-    { badge: "Nouveauté", eyebrow: "Brume cheveux", title: "Un souffle d’amour sur vos cheveux", copy: "Une brume légère à la rose poudrée qui parfume et adoucit la chevelure.", image: img("hero", "hero-brume"), imagePosition: "center", primaryCtaLabel: "Découvrir la brume", primaryCtaHref: "/produits/brume-cheveux", secondaryCtaLabel: null, secondaryCtaHref: null, active: true, sortOrder: 3 },
+    { badge: "Best-seller", eyebrow: "Chanel", title: "Coco Mademoiselle", copy: "L’élégance d’un chypre floral, frais et sensuel. Disponible dès maintenant.", image: u(PHOTOS.cocoMademoiselle, 1800), imagePosition: "center", primaryCtaLabel: "Voir le parfum", primaryCtaHref: "/produits/chanel-coco-mademoiselle", secondaryCtaLabel: "Parfums femme", secondaryCtaHref: "/collections/parfums-femme", active: true, sortOrder: 0 },
+    { badge: "Icône", eyebrow: "Chanel", title: "N°5, le parfum légendaire", copy: "Un bouquet floral aldéhydé intemporel, symbole d’élégance absolue.", image: u(PHOTOS.chanelN5, 1800), imagePosition: "center", primaryCtaLabel: "Découvrir", primaryCtaHref: "/produits/chanel-n5", secondaryCtaLabel: "Tout Chanel", secondaryCtaHref: "/collections/chanel", active: true, sortOrder: 1 },
+    { badge: "Promo", eyebrow: "Lancôme", title: "La Vie est Belle à prix doux", copy: "Iris, praline et vanille : le parfum du bonheur, pour un temps limité.", image: u(PHOTOS.laVieEstBelle, 1800), imagePosition: "center", primaryCtaLabel: "J’en profite", primaryCtaHref: "/produits/lancome-la-vie-est-belle", secondaryCtaLabel: "Toutes les promos", secondaryCtaHref: "/collections/promos", active: true, sortOrder: 2 },
+    { badge: "Homme", eyebrow: "Giorgio Armani", title: "Acqua di Giò", copy: "La fraîcheur marine et lumineuse d’un grand classique masculin.", image: u(PHOTOS.acquaDiGio, 1800), imagePosition: "center", primaryCtaLabel: "Voir le parfum", primaryCtaHref: "/produits/armani-acqua-di-gio", secondaryCtaLabel: "Parfums homme", secondaryCtaHref: "/collections/parfums-homme", active: true, sortOrder: 3 },
   ];
   for (const h of heroSlides) {
     await prisma.heroSlide.create({ data: h });
@@ -44,53 +69,63 @@ async function main() {
 
   await prisma.spotlight.deleteMany();
   const spotlights = [
-    { badge: "Coup de projecteur", title: "Rose Poudrée, la caresse d’un bouquet", copy: "Notre parfum le plus adopté : rose, pivoine et musc blanc.", image: img("hero", "hero-collection"), primaryCtaLabel: "Acheter", primaryCtaHref: "/produits/rose-poudree", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
-    { badge: "Promotion", title: "Fleur d’Oranger à -19 %", copy: "Une eau fraîche et lumineuse à prix doux. Offre limitée.", image: img("hero", "hero-coffrets"), primaryCtaLabel: "J’en profite", primaryCtaHref: "/produits/fleur-oranger", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
-    { badge: "Édition limitée", title: "Le coffret Signature", copy: "Nos deux parfums phares réunis dans un écrin doré. Quantités limitées.", image: img("hero", "hero-oud"), primaryCtaLabel: "Découvrir", primaryCtaHref: "/produits/coffret-signature", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
+    { badge: "Coup de cœur", title: "Black Opium, l’addiction glamour", copy: "Café noir, fleur d’oranger et vanille : un sillage envoûtant.", image: u(PHOTOS.blackOpium, 1600), primaryCtaLabel: "Acheter", primaryCtaHref: "/produits/ysl-black-opium", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
+    { badge: "Nouveauté", title: "Miss Dior Blooming Bouquet", copy: "Pivoine et rose de Damas : la fraîcheur d’un bouquet tout juste cueilli.", image: u(PHOTOS.missDior, 1600), primaryCtaLabel: "Découvrir", primaryCtaHref: "/produits/miss-dior-blooming-bouquet", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
+    { badge: "Pour lui", title: "Bleu de Chanel", copy: "Un boisé aromatique libre et déterminé, adopté par tous.", image: u(PHOTOS.bleuDeChanel, 1600), primaryCtaLabel: "Voir le parfum", primaryCtaHref: "/produits/bleu-de-chanel", secondaryCtaLabel: null, secondaryCtaHref: null, active: true },
   ];
   for (const s of spotlights) {
     await prisma.spotlight.create({ data: s });
   }
 
   // --- Produits (upsert par slug) ---
-  const products = [
-    { slug: "rose-poudree", name: "Rose Poudrée", subtitle: "Eau de parfum 50 ml", description: "Un bouquet de rose et de pivoine posé sur un fond de musc blanc. Doux, poudré et terriblement féminin.", price: 28000, compareAt: null, badge: "Best-seller", category: "Floral", stock: 40, isNew: false, isBestSeller: true },
-    { slug: "jasmin-nuit", name: "Jasmin Nuit", subtitle: "Eau de parfum 50 ml", description: "Le jasmin sambac s’épanouit sur des notes de fleur de tiaré et de bois de santal, pour un sillage lumineux.", price: 30000, compareAt: null, badge: null, category: "Floral", stock: 25, isNew: false, isBestSeller: false },
-    { slug: "iris-poudre", name: "Iris Poudré", subtitle: "Eau de parfum 50 ml", description: "Iris, violette et amande douce : un parfum élégant et réconfortant, comme une caresse.", price: 32000, compareAt: null, badge: "Nouveau", category: "Floral", stock: 18, isNew: true, isBestSeller: false },
-    { slug: "oud-ambre", name: "Oud Ambré", subtitle: "Eau de parfum 100 ml", description: "Un accord intense d’oud et d’ambre, adouci par la vanille. Un sillage chaud qui tient toute la journée.", price: 45000, compareAt: 52000, badge: "Premium", category: "Oriental", stock: 12, isNew: false, isBestSeller: true },
-    { slug: "santal-dore", name: "Santal Doré", subtitle: "Eau de parfum 75 ml", description: "Bois de santal crémeux, cardamome et fève tonka : chaleureux et raffiné.", price: 38000, compareAt: null, badge: "Nouveau", category: "Oriental", stock: 15, isNew: true, isBestSeller: false },
-    { slug: "vanille-caresse", name: "Vanille Caresse", subtitle: "Eau de parfum 50 ml", description: "Une vanille gourmande et sensuelle, relevée de caramel et de musc ambré.", price: 26000, compareAt: null, badge: "Best-seller", category: "Oriental", stock: 35, isNew: false, isBestSeller: true },
-    { slug: "musc-blanc", name: "Musc Blanc", subtitle: "Eau de toilette 100 ml", description: "La douceur d’une peau propre : musc blanc, fleur de coton et pointe de poire.", price: 22000, compareAt: null, badge: null, category: "Frais", stock: 50, isNew: false, isBestSeller: false },
-    { slug: "fleur-oranger", name: "Fleur d’Oranger", subtitle: "Eau de toilette 50 ml", description: "Néroli, fleur d’oranger et bergamote : une eau fraîche et ensoleillée pour tous les jours.", price: 19500, compareAt: 24000, badge: "Promo", category: "Frais", stock: 30, isNew: false, isBestSeller: false },
-    { slug: "cedre-blanc", name: "Cèdre Blanc", subtitle: "Eau de parfum 50 ml", description: "Cèdre, thé vert et musc : un parfum frais et apaisant, à partager.", price: 27000, compareAt: null, badge: "Nouveau", category: "Frais", stock: 20, isNew: true, isBestSeller: false },
-    { slug: "brume-cheveux", name: "Brume Cheveux Rose Poudrée", subtitle: "Brume parfumée cheveux 100 ml", description: "Un souffle d’amour sur vos cheveux : une brume légère qui parfume et adoucit, sans alourdir.", price: 15000, compareAt: null, badge: "Nouveau", category: "Brume", stock: 60, isNew: true, isBestSeller: true },
-    { slug: "coffret-trio", name: "Coffret Trio Découverte", subtitle: "3 × 10 ml", description: "Rose Poudrée, Vanille Caresse et Iris Poudré en format voyage, pour trouver votre parfum.", price: 35000, compareAt: 42000, badge: "Coffret", category: "Coffret", stock: 20, isNew: false, isBestSeller: false },
-    { slug: "coffret-signature", name: "Coffret Signature", subtitle: "Jasmin Nuit 50 ml + Oud Ambré 50 ml", description: "Nos deux parfums phares réunis dans un écrin doré. Le cadeau idéal.", price: 62000, compareAt: 70000, badge: "Édition limitée", category: "Coffret", stock: 8, isNew: false, isBestSeller: false },
-  ].map((p) => ({ ...p, image: img("produits", p.slug), images: [img("produits", p.slug)] }));
+  const catalog = [
+    { slug: "chanel-n5", brand: "Chanel", gender: "Femme", name: "Chanel N°5", subtitle: "Eau de parfum 100 ml", description: "Le parfum floral aldéhydé le plus célèbre au monde : rose de mai, jasmin et vanille pour une féminité intemporelle.", price: 115000, compareAt: null, badge: "Icône", photos: [PHOTOS.chanelN5, PHOTOS.chanelN5Lit, PHOTOS.chanelN5Table], stock: 10, isNew: false, isBestSeller: true },
+    { slug: "chanel-coco-mademoiselle", brand: "Chanel", gender: "Femme", name: "Chanel Coco Mademoiselle", subtitle: "Eau de parfum 100 ml", description: "Un chypre floral frais et audacieux : orange, rose, jasmin et patchouli.", price: 110000, compareAt: null, badge: "Best-seller", photos: [PHOTOS.cocoMademoiselle, PHOTOS.cocoMademoiselleAmbre], stock: 12, isNew: false, isBestSeller: true },
+    { slug: "chanel-coco-noir", brand: "Chanel", gender: "Femme", name: "Chanel Coco Noir", subtitle: "Eau de parfum 100 ml", description: "Un oriental mystérieux et élégant : bergamote, rose, patchouli et fève tonka.", price: 105000, compareAt: null, badge: null, photos: [PHOTOS.cocoNoir, PHOTOS.cocoNoirRose], stock: 6, isNew: false, isBestSeller: false },
+    { slug: "chanel-chance-eau-tendre", brand: "Chanel", gender: "Femme", name: "Chanel Chance Eau Tendre", subtitle: "Eau de toilette 100 ml", description: "Fruité et floral, doux et lumineux : pamplemousse, coing, jasmin et musc blanc.", price: 98000, compareAt: 110000, badge: "Promo", photos: [PHOTOS.chance, PHOTOS.chanceTendre], stock: 8, isNew: false, isBestSeller: false },
+    { slug: "bleu-de-chanel", brand: "Chanel", gender: "Homme", name: "Bleu de Chanel", subtitle: "Eau de parfum 100 ml", description: "Un boisé aromatique : agrumes, encens, cèdre et santal. L’incontournable masculin.", price: 105000, compareAt: null, badge: "Best-seller", photos: [PHOTOS.bleuDeChanel], stock: 10, isNew: false, isBestSeller: true },
+    { slug: "miss-dior-blooming-bouquet", brand: "Dior", gender: "Femme", name: "Miss Dior Blooming Bouquet", subtitle: "Eau de toilette 100 ml", description: "Un bouquet tendre et pétillant : pivoine, rose de Damas et musc blanc.", price: 85000, compareAt: null, badge: "Nouveau", photos: [PHOTOS.missDior, PHOTOS.missDiorPetit], stock: 9, isNew: true, isBestSeller: false },
+    { slug: "ysl-black-opium", brand: "Yves Saint Laurent", gender: "Femme", name: "YSL Black Opium", subtitle: "Eau de parfum 90 ml", description: "Un floral gourmand addictif : café noir, fleur d’oranger, jasmin et vanille.", price: 82000, compareAt: null, badge: "Best-seller", photos: [PHOTOS.blackOpium], stock: 14, isNew: false, isBestSeller: true },
+    { slug: "lancome-la-vie-est-belle", brand: "Lancôme", gender: "Femme", name: "Lancôme La Vie est Belle", subtitle: "Eau de parfum 100 ml", description: "Le parfum du bonheur : iris, praline, vanille et patchouli.", price: 88000, compareAt: 98000, badge: "Promo", photos: [PHOTOS.laVieEstBelle], stock: 11, isNew: false, isBestSeller: true },
+    { slug: "armani-acqua-di-gio", brand: "Giorgio Armani", gender: "Homme", name: "Armani Acqua di Giò", subtitle: "Eau de toilette 100 ml", description: "Frais et marin : bergamote, notes aquatiques, romarin et bois de cèdre.", price: 72000, compareAt: null, badge: null, photos: [PHOTOS.acquaDiGio], stock: 15, isNew: false, isBestSeller: false },
+    { slug: "armani-sun-di-gioia", brand: "Giorgio Armani", gender: "Femme", name: "Armani Sun di Gioia", subtitle: "Eau de parfum 100 ml", description: "Solaire et floral : fleur d’oranger, jasmin et notes ambrées.", price: 65000, compareAt: 75000, badge: "Promo", photos: [PHOTOS.sunDiGioia], stock: 7, isNew: true, isBestSeller: false },
+    { slug: "versace-eros", brand: "Versace", gender: "Homme", name: "Versace Eros", subtitle: "Eau de toilette 100 ml", description: "Intense et séducteur : menthe, pomme verte, fève tonka et vanille.", price: 60000, compareAt: null, badge: "Nouveau", photos: [PHOTOS.versaceEros], stock: 13, isNew: true, isBestSeller: false },
+  ] as const;
+
+  const products = catalog.map((p) => ({
+    slug: p.slug, name: p.name, subtitle: p.subtitle, description: p.description,
+    price: p.price, compareAt: p.compareAt, badge: p.badge, stock: p.stock,
+    isNew: p.isNew, isBestSeller: p.isBestSeller, disabled: false,
+    category: p.gender,
+    image: u(p.photos[0]),
+    images: p.photos.map((id) => u(id)),
+  }));
   for (const p of products) {
     await prisma.product.upsert({ where: { slug: p.slug }, update: p, create: p });
   }
 
+  // Anciens parfums de démo (visuels dessinés) : retirés de la boutique.
+  await prisma.product.updateMany({
+    where: { slug: { in: ["rose-poudree", "jasmin-nuit", "iris-poudre", "oud-ambre", "santal-dore", "vanille-caresse", "musc-blanc", "fleur-oranger", "cedre-blanc", "brume-cheveux", "coffret-trio", "coffret-signature"] } },
+    data: { disabled: true },
+  });
+
   // --- Liens produits ↔ collections (les pages collection lisent la relation directe) ---
-  const saved = await prisma.product.findMany({ where: { slug: { in: products.map((p) => p.slug) } } });
+  const saved = await prisma.product.findMany({ where: { slug: { in: catalog.map((p) => p.slug) } } });
+  const idOf = new Map(saved.map((p) => [p.slug, p.id]));
   for (const c of collections) {
-    const matched = saved.filter((p) => {
-      if (c.slug === "nouveautes") return p.isNew;
-      if (c.slug === "best-sellers") return p.isBestSeller;
-      if (c.slug === "promos") return p.compareAt !== null;
-      return p.category === c.productCategory;
-    });
+    const matched = catalog.filter((p) => c.match(p as Seeded));
     await prisma.collection.update({
       where: { slug: c.slug },
-      data: { products: { set: matched.map((p) => ({ id: p.id })) } },
+      data: { products: { set: matched.map((p) => ({ id: idOf.get(p.slug)! })) } },
     });
   }
 
   // --- Avis clients (créés une seule fois) ---
   const reviews = [
-    { productSlug: "rose-poudree", prenom: "Awa", rating: 5, body: "Un parfum doux et féminin, je reçois des compliments à chaque fois !" },
-    { productSlug: "rose-poudree", prenom: "Fatou", rating: 5, body: "Tient toute la journée, et le flacon est magnifique." },
-    { productSlug: "oud-ambre", prenom: "Mariama", rating: 4, body: "Intense et chaleureux, parfait pour le soir." },
+    { productSlug: "chanel-coco-mademoiselle", prenom: "Awa", rating: 5, body: "Mon parfum préféré, je reçois des compliments à chaque fois !" },
+    { productSlug: "chanel-coco-mademoiselle", prenom: "Fatou", rating: 5, body: "Authentique, bien emballé et livré rapidement." },
+    { productSlug: "bleu-de-chanel", prenom: "Moussa", rating: 4, body: "Tient toute la journée, parfait pour le bureau." },
   ];
   for (const r of reviews) {
     const exists = await prisma.review.count({ where: { productSlug: r.productSlug, prenom: r.prenom } });
