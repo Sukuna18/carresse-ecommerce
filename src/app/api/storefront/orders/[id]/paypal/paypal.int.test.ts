@@ -168,4 +168,23 @@ describe("paiement PayPal", () => {
     expect(Number(saved?.total)).toBe(110000);
     expect(saved?.paymentDeclaredAt).not.toBeNull();
   });
+
+  it("PayPal ouvert puis annulé, payé finalement par Wave : frais PayPal retirés, total d'origine (correctif nadirbeauty)", async () => {
+    const { POST: proof } = await import("../proof/route");
+    await setShopSettings({ deliveryMode: "whatsapp", paypalFeePercent: 4, paypalFeeFixed: 100 });
+    const product = await createProduct({ price: 110000 });
+    const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "wave" })));
+    const { order, accessToken } = await readJson<{ order: { id: number; reference: string }; accessToken: string }>(res);
+    // Elle ouvre PayPal (frais ajoutés)…
+    expect((await call(start, order.reference, accessToken)).status).toBe(200);
+    expect(Number((await prisma.order.findUnique({ where: { id: order.id } }))?.total)).toBe(114500);
+    // … annule, puis envoie sa capture Wave (même sans préciser le moyen).
+    const form = new FormData();
+    form.append("file", new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4])], "recu.png", { type: "image/png" }));
+    expect((await proof(request(`/x?t=${accessToken}`, { method: "POST", body: form }) as never, params({ id: order.reference }))).status).toBe(200);
+    const saved = await prisma.order.findUnique({ where: { id: order.id } });
+    expect(saved?.paiement).toBe("wave");
+    expect(Number(saved?.paymentFee)).toBe(0);
+    expect(Number(saved?.total)).toBe(110000);
+  });
 });

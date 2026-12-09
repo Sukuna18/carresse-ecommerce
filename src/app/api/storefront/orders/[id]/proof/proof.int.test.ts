@@ -79,9 +79,10 @@ describe("envoi du reçu de paiement mobile money", () => {
     expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paiement).toBe("orange_money");
   });
 
-  it("commande carte sans moyen mobile money choisi : refusée", async () => {
+  it("commande carte, reçu envoyé sans préciser le moyen : c'est du Wave (comme nadirbeauty)", async () => {
     const { order, accessToken } = await waveOrder();
     await prisma.order.update({ where: { id: order.id }, data: { paiement: "card" } });
-    expect((await POST(formRequest(`/x?t=${accessToken}`, proofForm()), params({ id: order.reference }))).status).toBe(400);
+    expect((await POST(formRequest(`/x?t=${accessToken}`, proofForm()), params({ id: order.reference }))).status).toBe(200);
+    expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paiement).toBe("wave");
   });
 });

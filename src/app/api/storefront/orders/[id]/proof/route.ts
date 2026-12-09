@@ -1,4 +1,4 @@
-import { PAYMENT_LABELS, isManualMethod, manualPaymentInfo, type ManualMethod } from "@/lib/payments";
+import { PAYMENT_LABELS, isManualMethod, manualPaymentInfo, type ManualMethod, MANUAL_METHODS } from "@/lib/payments";
 import { getShopSettings } from "@/lib/shop-settings";
 import { switchPaymentMethod } from "@/lib/payment-switch";
 import { stripe } from "@/lib/stripe";
@@ -42,11 +42,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (order.paymentStatus === "paid") return NextResponse.json({ message: "Cette commande est déjà payée." }, { status: 409 });
 
     const form = await req.formData().catch(() => null);
-    // Moyen utilisé pour payer : celui de la commande, ou un autre mobile money choisi sur le suivi.
-    const rawMethod = form?.get("method");
-    const method: ManualMethod | null = isManualMethod(rawMethod) ? rawMethod : isManualMethod(order.paiement) ? order.paiement : null;
-    if (!method) return NextResponse.json({ message: "Choisissez Wave ou Orange Money pour envoyer un reçu." }, { status: 400 });
     const settings = await getShopSettings();
+    // Moyen utilisé pour payer : celui choisi sur le suivi, sinon celui de la commande. Une commande
+    // passée en PayPal ou carte (PayPal ouvert puis annulé…) payée avec un reçu : c'est du mobile
+    // money — le premier proposé par la boutique (Wave d'abord), comme nadirbeauty.
+    const rawMethod = form?.get("method");
+    const method: ManualMethod | null = isManualMethod(rawMethod)
+      ? rawMethod
+      : isManualMethod(order.paiement)
+        ? order.paiement
+        : (MANUAL_METHODS.find((m) => manualPaymentInfo(settings, m, 0) != null) ?? null);
+    if (!method) return NextResponse.json({ message: "Choisissez Wave ou Orange Money pour envoyer un reçu." }, { status: 400 });
     if (method !== order.paiement && !manualPaymentInfo(settings, method, 0)) {
       return NextResponse.json({ message: "Ce moyen de paiement n'est pas disponible. Choisissez-en un autre." }, { status: 400 });
     }
