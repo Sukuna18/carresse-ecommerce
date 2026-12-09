@@ -128,11 +128,44 @@ describe("paiement PayPal", () => {
     expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paymentStatus).toBe("pending");
   });
 
-  it("une commande Wave ne se paie pas par PayPal par cette route", async () => {
-    await setShopSettings();
+  it("commande Wave payée finalement par PayPal (comme nadirbeauty) : passe en PayPal, frais ajoutés une fois", async () => {
+    await setShopSettings({ deliveryMode: "whatsapp", paypalFeePercent: 4, paypalFeeFixed: 100 });
+    const product = await createProduct({ price: 110000 });
+    const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "wave" })));
+    const { order, accessToken } = await readJson<{ order: { id: number; reference: string }; accessToken: string }>(res);
+    expect(Number((await prisma.order.findUnique({ where: { id: order.id } }))?.paymentFee)).toBe(0);
+    expect((await call(start, order.reference, accessToken)).status).toBe(200);
+    expect((await call(start, order.reference, accessToken)).status).toBe(200);
+    const saved = await prisma.order.findUnique({ where: { id: order.id } });
+    expect(saved?.paiement).toBe("paypal");
+    expect(Number(saved?.paymentFee)).toBe(4500);
+    expect(Number(saved?.total)).toBe(114500);
+    expect(paypal.calls).toContain("montant 174.56 EUR");
+    expect((await prisma.auditLog.findFirst({ where: { entiteId: order.id, action: "PAYMENT" } }))?.details).toContain("Wave → PayPal");
+  });
+
+  it("refusé si un reçu attend d'être vérifié : rien ne change", async () => {
+    await setShopSettings({ deliveryMode: "whatsapp" });
     const product = await createProduct({ price: 5000 });
     const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "wave" })));
-    const { order, accessToken } = await readJson<{ order: { reference: string }; accessToken: string }>(res);
+    const { order, accessToken } = await readJson<{ order: { id: number; reference: string }; accessToken: string }>(res);
+    await prisma.order.update({ where: { id: order.id }, data: { paymentDeclaredAt: new Date() } });
     expect((await call(start, order.reference, accessToken)).status).toBe(409);
+    expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paiement).toBe("wave");
+  });
+
+  it("commande PayPal payée finalement avec Wave : passe en Wave, frais PayPal retirés", async () => {
+    const { POST: proof } = await import("../proof/route");
+    const { order, accessToken } = await paypalOrder(110000, { paypalFeePercent: 4, paypalFeeFixed: 100 });
+    const form = new FormData();
+    form.append("file", new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4])], "recu.png", { type: "image/png" }));
+    form.append("method", "wave");
+    const res = await proof(request(`/x?t=${accessToken}`, { method: "POST", body: form }) as never, params({ id: order.reference }));
+    expect(res.status).toBe(200);
+    const saved = await prisma.order.findUnique({ where: { id: order.id } });
+    expect(saved?.paiement).toBe("wave");
+    expect(Number(saved?.paymentFee)).toBe(0);
+    expect(Number(saved?.total)).toBe(110000);
+    expect(saved?.paymentDeclaredAt).not.toBeNull();
   });
 });

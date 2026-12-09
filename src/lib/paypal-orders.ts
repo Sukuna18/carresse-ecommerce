@@ -19,7 +19,7 @@ export async function markPaidByPayPal(orderId: number, capture: PayPalCapture) 
   }
   const updated = await prisma.order.updateMany({
     where: { id: order.id, paymentStatus: { not: "paid" } },
-    data: { paymentStatus: "paid", paidAt: new Date() },
+    data: { paymentStatus: "paid", paidAt: new Date(), paiement: "paypal" },
   });
   if (updated.count === 1) {
     await prisma.auditLog.create({

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
@@ -98,6 +99,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         details: paymentStatus === "paid" ? "Paiement vérifié et marqué comme reçu" : "Paiement repassé en attente",
       },
     });
+    // Paiement reçu : facture envoyée au client (ou rappel dans l'historique sans e-mail configuré).
+    if (paymentStatus === "paid") after(() => sendInvoiceAfterPayment(updated.id));
   }
   if (delivery) {
     const amount = delivery.amount ? ` (${new Intl.NumberFormat("fr-FR").format(delivery.amount)} FCFA)` : "";

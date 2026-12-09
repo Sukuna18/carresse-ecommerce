@@ -66,4 +66,41 @@ describe("webhook Stripe", () => {
     expect(res.status).toBe(400);
     expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paymentStatus).toBe("pending");
   });
+
+  it("commande passée avec Wave puis payée par carte : elle passe en carte", async () => {
+    await setShopSettings();
+    const product = await createProduct({ price: 8000, weight: 1 });
+    const placed = await readJson<{ order: { id: number } }>(await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]))));
+    const id = placed.order.id;
+    expect((await prisma.order.findUnique({ where: { id } }))?.paiement).toBe("wave");
+    await POST(signed(succeeded(id)));
+    const saved = await prisma.order.findUnique({ where: { id } });
+    expect(saved?.paymentStatus).toBe("paid");
+    expect(saved?.paiement).toBe("card");
+  });
+});
+
+describe("paiement par carte d'une commande passée autrement (card-intent)", () => {
+  async function orderWith(data: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+    const product = await createProduct();
+    const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], extra)));
+    const { order, accessToken } = await readJson<{ order: { id: number; reference: string }; accessToken: string }>(res);
+    if (Object.keys(data).length) await prisma.order.update({ where: { id: order.id }, data });
+    return { order, accessToken };
+  }
+  const intent = async (reference: string, token: string) => {
+    const { POST: cardIntent } = await import("../../orders/[id]/card-intent/route");
+    return cardIntent(request(`/x?t=${token}`, { method: "POST" }) as never, { params: Promise.resolve({ id: reference }) });
+  };
+
+  it("refusé si un reçu attend d'être vérifié, ou si la commande est annulée", async () => {
+    await setShopSettings();
+    const declared = await orderWith({ paymentDeclaredAt: new Date() });
+    const res = await intent(declared.order.reference, declared.accessToken);
+    expect(res.status).toBe(409);
+    expect((await readJson<{ message: string }>(res)).message).toContain("vérification");
+    expect((await prisma.order.findUnique({ where: { id: declared.order.id } }))?.paiement).toBe("wave");
+    const cancelled = await orderWith({ status: "CANCELLED" });
+    expect((await intent(cancelled.order.reference, cancelled.accessToken)).status).toBe(409);
+  });
 });

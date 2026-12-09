@@ -54,4 +54,34 @@ describe("envoi du reçu de paiement mobile money", () => {
     await prisma.order.update({ where: { id: order.id }, data: { paymentStatus: "paid" } });
     expect((await POST(formRequest(`/x?t=${accessToken}`, proofForm()), params({ id: order.reference }))).status).toBe(409);
   });
+
+  it("commande passée par carte, payée finalement avec Wave : elle passe en Wave (comme nadirbeauty)", async () => {
+    const { order, accessToken } = await waveOrder();
+    await prisma.order.update({ where: { id: order.id }, data: { paiement: "card" } });
+    const form = proofForm();
+    form.append("method", "wave");
+    const res = await POST(formRequest(`/x?t=${accessToken}`, form), params({ id: order.reference }));
+    expect(res.status).toBe(200);
+    const saved = await prisma.order.findUnique({ where: { id: order.id } });
+    expect(saved?.paiement).toBe("wave");
+    expect((await prisma.auditLog.findFirst({ where: { entiteId: order.id, details: { contains: "Mode de paiement changé" } } }))?.details).toContain("Carte bancaire → Wave");
+  });
+
+  it("vers Orange Money seulement s'il est configuré", async () => {
+    const { order, accessToken } = await waveOrder();
+    const form = proofForm();
+    form.append("method", "orange_money");
+    expect((await POST(formRequest(`/x?t=${accessToken}`, form), params({ id: order.reference }))).status).toBe(400);
+    await setShopSettings({ orangeMoneyNumber: "77 000 00 00" });
+    const again = proofForm();
+    again.append("method", "orange_money");
+    expect((await POST(formRequest(`/x?t=${accessToken}`, again), params({ id: order.reference }))).status).toBe(200);
+    expect((await prisma.order.findUnique({ where: { id: order.id } }))?.paiement).toBe("orange_money");
+  });
+
+  it("commande carte sans moyen mobile money choisi : refusée", async () => {
+    const { order, accessToken } = await waveOrder();
+    await prisma.order.update({ where: { id: order.id }, data: { paiement: "card" } });
+    expect((await POST(formRequest(`/x?t=${accessToken}`, proofForm()), params({ id: order.reference }))).status).toBe(400);
+  });
 });

@@ -4,13 +4,14 @@ import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { usePrice } from "@/store/useCurrencyStore";
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { rememberOrder } from "@/lib/my-orders";
 import { useFetch } from "@/hooks/useApi";
 import { PayAction, ProofForm } from "./ManualPayment";
 import { useStorefrontSettings } from "./CurrencySwitcher";
-import { MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod } from "@/lib/payments";
+import { MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod, type PaymentMethod } from "@/lib/payments";
+import { paymentFeeFor } from "@/lib/payment-fees";
 import { ContentLoader } from "@/common/components/ui/content-loader";
 import OrderStatusSteps, { orderStateLabel, type TrackedLot } from "./OrderStatusSteps";
 
@@ -173,6 +174,11 @@ export default function OrderTrackingContent({
   const { data, isLoading } = useFetch<{ order: Order }>(`order-${orderId}`, `/storefront/orders/${orderId}${query}`);
   const order = data?.results[0]?.order;
   const queryClient = useQueryClient();
+  const settings = useStorefrontSettings();
+  const formatPrice = usePrice();
+  // Moyen choisi sur cette page (comme nadirbeauty) : une commande pas encore payée peut être
+  // payée autrement. Le serveur change le moyen (et les frais PayPal) au moment du paiement.
+  const [payWith, setPayWith] = useState<PaymentMethod | null>(null);
 
   // Lien signé ouvert sur ce téléphone (WhatsApp, e-mail) : la commande y est gardée,
   // et rejoindra le compte si le client se connecte ou en crée un.
@@ -183,8 +189,37 @@ export default function OrderTrackingContent({
 
   if (isLoading || !order) return <ContentLoader />;
   const refresh = () => queryClient.invalidateQueries({ queryKey: [`order-${orderId}`] });
+  // Paiement encore à faire, sans reçu en attente de vérification : le moyen peut changer.
+  const canSwitch = order.access === "full" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt;
+  const available = settings?.paymentMethods ?? [];
+  const method: string = canSwitch && payWith ? payWith : order.paiement;
+  // Total avec ce moyen : même calcul que le serveur (frais PayPal ajoutés ou retirés).
+  const base = Number(order.total) - (Number(order.paymentFee) || 0);
+  const fees = { paypalFeePercent: settings?.paypalFeePercent ?? 0, paypalFeeFixed: settings?.paypalFeeFixed ?? 0 };
+  const amount = method === order.paiement ? Number(order.total) : base + paymentFeeFor(fees, method, base);
+  const shown = method === order.paiement ? order : { ...order, paiement: method, total: String(amount), paymentFee: String(amount - base) };
   const manualPending =
-    isManualMethod(order.paiement) && order.paymentStatus !== "paid" && !order.paymentDeclaredAt && order.status !== "CANCELLED";
+    isManualMethod(method) && order.paymentStatus !== "paid" && !order.paymentDeclaredAt && order.status !== "CANCELLED";
+  const switchButtons = canSwitch
+    ? available.filter((m) => m !== method).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => setPayWith(m)}
+          className="mt-2 w-full rounded-xl border border-shop-line px-3 py-2.5 text-sm font-semibold text-shop-ink-soft transition hover:border-shop-ink hover:text-shop-ink"
+        >
+          {m === "card" ? "Payer plutôt par carte bancaire" : `Payer plutôt avec ${PAYMENT_LABELS[m] ?? m}`}
+        </button>
+      ))
+    : null;
+  const switchBlock = switchButtons && switchButtons.length > 0 ? <div className="mt-3">{switchButtons}</div> : null;
+  const amountNote =
+    amount !== Number(order.total) ? (
+      <p className="mb-3 rounded-xl bg-shop-bg px-3 py-2 text-sm text-shop-ink-soft">
+        Total avec {PAYMENT_LABELS[method] ?? method} : <strong>{formatPrice(amount)}</strong>
+        {amount > Number(order.total) ? " (frais PayPal compris)" : " (sans les frais PayPal)"}
+      </p>
+    ) : null;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -197,33 +232,46 @@ export default function OrderTrackingContent({
         </p>
       </div>
 
-      {order.paiement === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" ? (
+      {method === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt ? (
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
           <h2 className="mb-3 text-base font-bold text-shop-ink">💳 Paiement par carte</h2>
+          {amountNote}
           <CardPayment
             reference={order.reference}
             token={token}
-            total={Number(order.total)}
+            total={amount}
             paid={false}
             canPay={order.access === "full"}
             returned={paymentReturn}
             onCheck={refresh}
           />
+          {switchBlock}
         </section>
       ) : null}
 
-      {order.paiement === "paypal" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && order.access === "full" ? (
+      {method === "paypal" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt && order.access === "full" ? (
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
           <h2 className="mb-3 text-base font-bold text-shop-ink">Paiement PayPal</h2>
-          <PayPalButton reference={order.reference} token={token} total={Number(order.total)} cancelled={paypalCancelled} />
+          {amountNote}
+          <PayPalButton reference={order.reference} token={token} total={amount} cancelled={paypalCancelled && order.paiement === "paypal"} />
+          {switchBlock}
         </section>
       ) : null}
 
       {manualPending ? (
         // Paiement mobile money encore à faire : c'est la première chose à voir (payer + envoyer la capture).
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
-          <h2 className="mb-3 text-base font-bold text-shop-ink">📷 Paiement {PAYMENT_LABELS[order.paiement]}</h2>
-          <ManualStatus order={order} token={token} onSent={refresh} />
+          <h2 className="mb-3 text-base font-bold text-shop-ink">📷 Paiement {PAYMENT_LABELS[method]}</h2>
+          {amountNote}
+          <ManualStatus
+            order={shown}
+            token={token}
+            onSent={() => {
+              setPayWith(null);
+              void refresh();
+            }}
+          />
+          {switchBlock}
         </section>
       ) : null}
 
@@ -249,8 +297,8 @@ export default function OrderTrackingContent({
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-shop-line">
           <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Paiement</h3>
-          <p className="mb-4 text-sm font-semibold text-shop-ink">{PAYMENT_LABELS[order.paiement] ?? order.paiement}</p>
-          {isManualMethod(order.paiement) && !manualPending ? <ManualStatus order={order} token={token} onSent={refresh} /> : null}
+          <p className="mb-4 text-sm font-semibold text-shop-ink">{PAYMENT_LABELS[method] ?? method}</p>
+          {isManualMethod(method) && !manualPending ? <ManualStatus order={shown} token={token} onSent={refresh} /> : null}
           {order.paiement === "paypal" && order.paymentStatus === "paid" ? (
             <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement PayPal reçu</p>
           ) : null}

@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
     // Idempotent : Stripe peut renvoyer le même événement.
     const updated = await prisma.order.updateMany({
       where: { id: orderId, paymentStatus: { not: "paid" } },
-      data: { paymentStatus: "paid", paidAt: new Date(), paymentRef: paymentIntent },
+      // Payée par carte, même si elle avait été passée avec un autre moyen.
+      data: { paymentStatus: "paid", paidAt: new Date(), paymentRef: paymentIntent, paiement: "card" },
     });
     if (updated.count === 1) {
       await prisma.auditLog.create({

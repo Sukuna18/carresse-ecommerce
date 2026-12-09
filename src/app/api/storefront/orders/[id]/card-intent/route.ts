@@ -4,6 +4,7 @@ import { getCustomer } from "@/lib/customer-auth";
 import { verifyOrderToken } from "@/lib/invoice-link";
 import { getShopSettings } from "@/lib/shop-settings";
 import { STRIPE_CURRENCY, stripe, stripeAmount } from "@/lib/stripe";
+import { switchPaymentMethod, totalsFor } from "@/lib/payment-switch";
 
 const REUSABLE = new Set(["requires_payment_method", "requires_confirmation", "requires_action"]);
 
@@ -13,6 +14,9 @@ const REUSABLE = new Set(["requires_payment_method", "requires_confirmation", "r
  * renvoie le « client secret » d'un PaymentIntent pour cette commande.
  * Le même paiement est réutilisé si le client ferme puis revient.
  * La confirmation vient du webhook Stripe (payment_intent.succeeded), jamais du navigateur.
+ * Comme nadirbeauty : une commande passée avec un autre moyen (Wave, Orange Money, PayPal) et
+ * pas encore payée peut être payée par carte — elle passe en « carte », sans les frais PayPal
+ * (sauf si un reçu attend déjà d'être vérifié).
  * Accès : lien signé ou client connecté propriétaire.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -23,19 +27,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const order = await prisma.order.findUnique({
     where: { reference },
-    select: { id: true, reference: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true },
+    select: { id: true, reference: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true, paymentFee: true, paymentDeclaredAt: true },
   });
   if (!order) return notFound();
   const customer = await getCustomer(req);
   const allowed = verifyOrderToken(order.id, req.nextUrl.searchParams.get("t")) || (customer != null && order.customerId === customer.customerId);
   if (!allowed) return notFound();
-  if (order.paiement !== "card") return NextResponse.json({ message: "Cette commande n'est pas payée par carte." }, { status: 409 });
   if (order.status === "CANCELLED") return NextResponse.json({ message: "Cette commande a été annulée." }, { status: 409 });
   if (order.paymentStatus === "paid") return NextResponse.json({ message: "Cette commande est déjà payée." }, { status: 409 });
+  if (order.paymentDeclaredAt) {
+    return NextResponse.json({ message: "Un reçu de paiement est déjà en cours de vérification pour cette commande." }, { status: 409 });
+  }
 
   const settings = await getShopSettings();
-  // Le montant vient de la commande enregistrée (prix et transport recalculés par le serveur).
-  const amount = stripeAmount(Number(order.total), settings.usdRate);
+  // Le montant vient de la commande enregistrée (prix et transport recalculés par le serveur) ;
+  // passée avec PayPal, sans ses frais. La commande ne passe en « carte » qu'une fois le
+  // paiement Stripe prêt : si Stripe ne répond pas, elle reste comme elle était.
+  const amount = stripeAmount(totalsFor(order, "card", settings).total, settings.usdRate);
+  const changed = () => NextResponse.json({ message: "Cette commande vient de changer. Rechargez la page." }, { status: 409 });
 
   try {
     // Paiement déjà ouvert pour cette commande, même montant : on le reprend.
@@ -45,6 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return NextResponse.json({ message: "Paiement déjà effectué, confirmation en cours." }, { status: 409 });
       }
       if (REUSABLE.has(existing.status) && existing.amount === amount && existing.currency === STRIPE_CURRENCY && existing.client_secret) {
+        if (!(await switchPaymentMethod(order, "card", settings))) return changed();
         return NextResponse.json({ clientSecret: existing.client_secret, amount, currency: STRIPE_CURRENCY });
       }
     }
@@ -57,6 +67,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       receipt_email: order.email || undefined,
       metadata: { orderId: String(order.id), reference: order.reference },
     });
+    if (!(await switchPaymentMethod(order, "card", settings))) {
+      // La commande a changé entre-temps (payée, reçu envoyé…) : ce paiement ne sert plus.
+      await stripe.paymentIntents.cancel(intent.id).catch(() => null);
+      return changed();
+    }
     await prisma.order.update({ where: { id: order.id }, data: { paymentRef: intent.id } });
     return NextResponse.json({ clientSecret: intent.client_secret, amount, currency: STRIPE_CURRENCY });
   } catch (error) {

@@ -1,4 +1,7 @@
-import { PAYMENT_LABELS, isManualMethod } from "@/lib/payments";
+import { PAYMENT_LABELS, isManualMethod, manualPaymentInfo, type ManualMethod } from "@/lib/payments";
+import { getShopSettings } from "@/lib/shop-settings";
+import { switchPaymentMethod } from "@/lib/payment-switch";
+import { stripe } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
 import { alertPaymentProof } from "@/lib/admin-alerts";
 import { randomBytes } from "node:crypto";
@@ -16,6 +19,9 @@ const MAX_BYTES = 8 * 1024 * 1024;
  * Le client déclare son paiement mobile money (Wave, Orange Money) avec la preuve.
  * La commande passe « à vérifier » côté admin, qui contrôle dans l'app puis la marque payée.
  * Accès : lien signé (?t=…) ou client connecté propriétaire de la commande.
+ * Comme nadirbeauty : `method` (wave | orange_money) permet de payer avec un autre moyen une
+ * commande pas encore payée (passée par carte, PayPal ou l'autre mobile money) : elle passe sur
+ * ce moyen, les frais PayPal sont retirés, et un paiement par carte commencé est annulé.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const reference = decodeURIComponent((await params).id).trim();
@@ -25,19 +31,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const order = await prisma.order.findUnique({
       where: { reference },
-      select: { id: true, reference: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true },
+      select: { id: true, reference: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentRef: true },
     });
     if (!order) return notFound;
     const customer = await getCustomer(req);
     const allowed =
       verifyOrderToken(order.id, req.nextUrl.searchParams.get("t")) || (customer != null && order.customerId === customer.customerId);
     if (!allowed) return notFound;
-    if (!isManualMethod(order.paiement)) return NextResponse.json({ message: "Cette commande ne se paie pas par mobile money." }, { status: 409 });
-    const label = PAYMENT_LABELS[order.paiement];
     if (order.status === "CANCELLED") return NextResponse.json({ message: "Cette commande a été annulée." }, { status: 409 });
     if (order.paymentStatus === "paid") return NextResponse.json({ message: "Cette commande est déjà payée." }, { status: 409 });
 
     const form = await req.formData().catch(() => null);
+    // Moyen utilisé pour payer : celui de la commande, ou un autre mobile money choisi sur le suivi.
+    const rawMethod = form?.get("method");
+    const method: ManualMethod | null = isManualMethod(rawMethod) ? rawMethod : isManualMethod(order.paiement) ? order.paiement : null;
+    if (!method) return NextResponse.json({ message: "Choisissez Wave ou Orange Money pour envoyer un reçu." }, { status: 400 });
+    const settings = await getShopSettings();
+    if (method !== order.paiement && !manualPaymentInfo(settings, method, 0)) {
+      return NextResponse.json({ message: "Ce moyen de paiement n'est pas disponible. Choisissez-en un autre." }, { status: 400 });
+    }
+    const label = PAYMENT_LABELS[method];
     const file = form?.get("file");
     const rawRef = form?.get("ref");
     const ref = typeof rawRef === "string" ? rawRef.trim().slice(0, 80) : "";
@@ -47,6 +60,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = detectProofImage(bytes);
     if (!type) return NextResponse.json({ message: "Envoyez une capture au format JPG, PNG ou WebP." }, { status: 400 });
+
+    // Passée par carte : le paiement par carte commencé est annulé (pas de double paiement).
+    // S'il est déjà passé ou en cours de validation, on ne change pas de moyen.
+    if (order.paiement === "card" && order.paymentRef?.startsWith("pi_") && stripe) {
+      const intent = await stripe.paymentIntents.retrieve(order.paymentRef).catch(() => null);
+      if (intent && (intent.status === "succeeded" || intent.status === "processing")) {
+        return NextResponse.json({ message: "Votre paiement par carte est déjà en cours de validation." }, { status: 409 });
+      }
+      if (intent && intent.status !== "canceled") await stripe.paymentIntents.cancel(intent.id).catch(() => null);
+    }
+    // Change le moyen (et retire les frais PayPal) avant d'enregistrer le reçu.
+    const switched = await switchPaymentMethod(order, method, settings);
+    if (!switched) return NextResponse.json({ message: "Cette commande ne peut plus recevoir de preuve." }, { status: 409 });
 
     const proofRef = await storeFile(`proofs/${randomBytes(18).toString("hex")}.bin`, encryptProof(bytes, type), "application/octet-stream", "private");
 

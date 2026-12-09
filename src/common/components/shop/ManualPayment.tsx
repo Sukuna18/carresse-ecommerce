@@ -130,6 +130,8 @@ export function ProofForm({
     try {
       const form = new FormData();
       form.append("file", file);
+      // Moyen utilisé : la commande peut avoir été passée avec un autre (changé sur le suivi).
+      form.append("method", method);
       if (ref.trim()) form.append("ref", ref.trim());
       const res = await fetch(`/api/storefront/orders/${encodeURIComponent(reference)}/proof${token ? `?t=${encodeURIComponent(token)}` : ""}`, {
         method: "POST",
