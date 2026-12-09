@@ -22,7 +22,7 @@ function HomeSkeleton() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8">
       {/* Bannière */}
-      <Skeleton className="h-[340px] w-full rounded-2xl sm:h-[420px] lg:h-[480px]" />
+      <Skeleton className="min-h-[460px] w-full rounded-[22px] [aspect-ratio:4/5] lg:min-h-[520px] lg:[aspect-ratio:16/9]" />
       <Skeleton className="h-7 w-48 rounded-lg" />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {Array.from({ length: 10 }).map((_, i) => (
