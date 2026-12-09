@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, absoluteUrl } from "@/lib/site";
 import ProductDetailContent from "@/common/components/shop/ProductDetailContent";
 
 // Une seule lecture en base pour les métadonnées et les données structurées.
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           "@type": "Product",
           name: product.name,
           description: summary(product.description || product.subtitle || product.name, 500),
-          image: [product.image, ...product.images].filter(Boolean),
+          image: [product.image, ...product.images].filter(Boolean).map(absoluteUrl),
           category: product.category,
           offers: {
             "@type": "Offer",

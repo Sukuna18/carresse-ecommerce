@@ -53,7 +53,7 @@ export default function ProductGallery({
 
   const go = (delta: number) => onIndexChange((current + delta + count) % count);
 
-  if (count === 0) return <div className="aspect-[3/4] rounded-lg bg-shop-bg" />;
+  if (count === 0) return <div className="aspect-square rounded-lg bg-shop-bg lg:aspect-[4/5]" />;
 
   return (
     <div>
@@ -61,7 +61,7 @@ export default function ProductGallery({
         <div
           ref={track}
           onScroll={onScroll}
-          className="no-scrollbar flex aspect-[3/4] snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+          className="no-scrollbar flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain lg:aspect-[4/5]"
           aria-roledescription="carrousel"
           aria-label={`Photos de ${alt}`}
         >
@@ -125,7 +125,7 @@ export default function ProductGallery({
               onClick={() => onIndexChange(i)}
               aria-label={`Afficher la photo ${i + 1}`}
               aria-current={i === current}
-              className={`relative aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-md bg-shop-bg transition sm:w-20 ${
+              className={`relative aspect-square w-16 shrink-0 overflow-hidden rounded-md bg-shop-bg transition sm:w-20 ${
                 i === current ? "ring-2 ring-shop-ink ring-offset-1" : "opacity-60 hover:opacity-100"
               }`}
             >
