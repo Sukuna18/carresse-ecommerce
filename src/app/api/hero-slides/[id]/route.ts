@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
+import { videoField } from "@/lib/banner-video";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await verifyAuth(req);
@@ -12,13 +13,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const existing = await prisma.heroSlide.findUnique({ where: { id: parseInt(id) } });
   if (!existing) return NextResponse.json({ message: "Hero slide introuvable" }, { status: 404 });
+  const video = videoField(body.video);
+  if (video === null) return NextResponse.json({ message: "Vidéo invalide : envoyez-la depuis l'admin" }, { status: 400 });
+  const finalVideo = video ?? existing.video;
+  if (!finalVideo && title !== undefined && !title?.trim()) return NextResponse.json({ message: "Le titre est requis" }, { status: 400 });
 
   const updated = await prisma.heroSlide.update({
     where: { id: parseInt(id) },
     data: {
       ...(badge !== undefined && { badge: badge?.trim() || null }),
       ...(eyebrow !== undefined && { eyebrow: eyebrow?.trim() || null }),
-      ...(title !== undefined && { title: title.trim() }),
+      ...(title !== undefined && { title: title?.trim() ?? "" }),
+      ...(video !== undefined && { video }),
       ...(copy !== undefined && { copy }),
       ...(image !== undefined && { image }),
       ...(imagePosition !== undefined && { imagePosition }),

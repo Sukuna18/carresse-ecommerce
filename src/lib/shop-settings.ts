@@ -4,7 +4,10 @@ import { DEFAULT_RATES } from "@/lib/shipping";
 import { DEFAULT_ZONES, normalizeZones, type DeliveryMode, type DeliverySettings, type DeliveryZone } from "@/lib/delivery";
 import type { PaymentSettings } from "@/lib/payments";
 
-export type ShopSettingsView = DeliverySettings & PaymentSettings & { usdRate: number };
+/** Haut de l'accueil : photos qui défilent, ou une vidéo. */
+export type HeroMode = "carousel" | "video";
+
+export type ShopSettingsView = DeliverySettings & PaymentSettings & { usdRate: number; heroMode: HeroMode };
 
 function readMode(value: string): DeliveryMode {
   if (value === "per_kg") return BRAND.modules.importLogistics ? "per_kg" : "zones";
@@ -31,6 +34,7 @@ export async function getShopSettings(): Promise<ShopSettingsView> {
     fretDelay: row.fretDelay,
     defaultWeightKg: Number(row.defaultWeightKg),
     usdRate: Number(row.usdRate),
+    heroMode: row.heroMode === "video" ? "video" : "carousel",
     deliveryMode: readMode(row.deliveryMode),
     deliveryZones: readZones(row.deliveryZones),
     waveUrl: row.waveUrl?.trim() || null,

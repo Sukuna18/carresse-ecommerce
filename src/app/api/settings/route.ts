@@ -20,6 +20,7 @@ const schema = z.object({
   fretDelay: z.string().trim().min(1).max(60),
   defaultWeightKg: z.number().min(0.001).max(1000),
   usdRate: z.number().min(1).max(100_000),
+  heroMode: z.enum(["carousel", "video"]),
   deliveryMode: z.enum(["zones", "whatsapp", "per_kg"]),
   deliveryZones: z
     .array(z.object({ id: z.string().max(60).optional(), name: z.string().trim().min(1).max(60), price: z.number().int().min(0).max(10_000_000), delay: z.string().max(60).optional() }))

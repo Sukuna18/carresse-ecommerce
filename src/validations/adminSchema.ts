@@ -33,17 +33,21 @@ export type CollectionFormValues = z.infer<typeof collectionSchema>;
 export const heroSlideSchema = z.object({
   badge: z.string().optional().nullable(),
   eyebrow: z.string().optional().nullable(),
-  title: z.string().min(1, "Le titre est requis"),
+  title: z.string(),
   copy: z.string().optional().nullable(),
   image: z.string().min(1, "L'image est requise"),
   imagePosition: z.string().default("center"),
+  /** Vidéo de la bannière (vide = photo). */
+  video: z.string().default(""),
   primaryCtaLabel: z.string().optional().nullable(),
   primaryCtaHref: z.string().optional().nullable(),
   secondaryCtaLabel: z.string().optional().nullable(),
   secondaryCtaHref: z.string().optional().nullable(),
   active: z.boolean().default(true),
   sortOrder: z.coerce.number().min(0).default(0),
-});
+})
+  // Une vidéo peut se passer de titre ; une photo, non.
+  .refine((slide) => slide.video !== "" || slide.title.trim() !== "", { message: "Le titre est requis", path: ["title"] });
 export type HeroSlideFormValues = z.infer<typeof heroSlideSchema>;
 
 export const spotlightSchema = z.object({

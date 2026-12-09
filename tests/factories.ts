@@ -40,6 +40,7 @@ type SettingsInput = Partial<{
   fretDelay: string;
   defaultWeightKg: number;
   usdRate: number;
+  heroMode: string;
   deliveryMode: string;
   deliveryZones: { id: string; name: string; price: number; delay: string }[];
   waveUrl: string | null;

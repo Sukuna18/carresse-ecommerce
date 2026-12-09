@@ -16,7 +16,7 @@ export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(/*tur
 /** Préfixe des fichiers privés stockés sur le disque (jamais servis). */
 const LOCAL_PRIVATE = "local:";
 /** Clés autorisées : dossier/fichier en minuscules, sans « .. ». */
-const SAFE_KEY = /^(uploads|proofs)\/[a-z0-9][a-z0-9._-]{0,120}$/;
+const SAFE_KEY = /^(uploads|proofs|videos)\/[a-z0-9][a-z0-9._-]{0,120}$/;
 
 function localPath(key: string) {
   if (!SAFE_KEY.test(key)) throw new Error("Nom de fichier invalide");
@@ -56,9 +56,9 @@ export async function readStoredFile(ref: string): Promise<Buffer | null> {
   return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
 }
 
-/** Lecture d'une photo publique (route /files/…). */
+/** Lecture d'une photo ou d'une vidéo de bannière publique (route /files/…). */
 export async function readPublicUpload(key: string): Promise<Buffer | null> {
-  if (!key.startsWith("uploads/")) return null;
+  if (!key.startsWith("uploads/") && !key.startsWith("videos/")) return null;
   try {
     return await readFile(localPath(key));
   } catch {

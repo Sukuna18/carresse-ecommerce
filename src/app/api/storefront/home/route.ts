@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { productCardSelect, toCard, isDeal } from "@/lib/storefront/productSelect";
+import { getShopSettings } from "@/lib/shop-settings";
 
 export async function GET() {
-  const [heroSlides, collections, rawProducts, spotlights] = await Promise.all([
+  const [allSlides, collections, rawProducts, spotlights, settings] = await Promise.all([
     prisma.heroSlide.findMany({
       where: { active: true },
       orderBy: { sortOrder: "asc" },
@@ -29,7 +30,12 @@ export async function GET() {
       where: { active: true },
       orderBy: { id: "asc" },
     }),
+    getShopSettings(),
   ]);
+
+  // Haut de l'accueil : la vidéo seule (mode vidéo), sinon les photos qui défilent.
+  const videoSlide = settings.heroMode === "video" ? allSlides.find((slide) => slide.video) : undefined;
+  const heroSlides = videoSlide ? [videoSlide] : allSlides.filter((slide) => !slide.video);
 
   const products = rawProducts.map(toCard);
   const flagged = products.filter((p) => p.isNew);

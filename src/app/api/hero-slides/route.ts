@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
+import { videoField } from "@/lib/banner-video";
 
 export async function GET(req: NextRequest) {
   const user = await verifyAuth(req);
@@ -17,14 +18,18 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { badge, eyebrow, title, copy, image, imagePosition, primaryCtaLabel, primaryCtaHref, secondaryCtaLabel, secondaryCtaHref, active, sortOrder } = body;
 
-  if (!title?.trim()) return NextResponse.json({ message: "Le titre est requis" }, { status: 400 });
-  if (!image) return NextResponse.json({ message: "L'image est requise" }, { status: 400 });
+  const video = videoField(body.video);
+  if (video === null) return NextResponse.json({ message: "Vidéo invalide : envoyez-la depuis l'admin" }, { status: 400 });
+  // Une vidéo peut se passer de titre ; une photo, non.
+  if (!video && !title?.trim()) return NextResponse.json({ message: "Le titre est requis" }, { status: 400 });
+  if (!image) return NextResponse.json({ message: video ? "L'image de couverture est requise" : "L'image est requise" }, { status: 400 });
 
   const slide = await prisma.heroSlide.create({
     data: {
       badge: badge?.trim() || null,
       eyebrow: eyebrow?.trim() || null,
-      title: title.trim(),
+      title: title?.trim() ?? "",
+      video: video ?? "",
       copy: copy?.trim() || "",
       image,
       imagePosition: imagePosition ?? "center",
@@ -33,7 +38,7 @@ export async function POST(req: NextRequest) {
       secondaryCtaLabel: secondaryCtaLabel?.trim() || null,
       secondaryCtaHref: secondaryCtaHref?.trim() || null,
       active: Boolean(active ?? true),
-      sortOrder: Number(sortOrder) ?? 0,
+      sortOrder: Number(sortOrder) || 0,
     },
   });
 

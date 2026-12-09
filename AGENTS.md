@@ -140,6 +140,11 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
   `/files/uploads/…` pour un fichier public, `local:proofs/…` pour un fichier privé, ou une URL
   Blob.
 - Les reçus de paiement sont **privés et chiffrés**. Ils ne passent jamais par une URL publique.
+- Vidéos de bannière (`src/lib/banner-video.ts`, `/api/upload/video`) : sur Vercel, le navigateur
+  les envoie **directement dans Vercel Blob** (une requête vers les fonctions est limitée à 4,5 Mo) ;
+  sans Blob, elles sont stockées sur le disque et servies par `/files/videos/…` (requêtes Range
+  gérées pour Safari). La couverture est tirée de la première image, dans le navigateur. Le haut
+  de l'accueil affiche les photos qui défilent ou une vidéo selon `ShopSettings.heroMode`.
 
 ### UI et UX
 

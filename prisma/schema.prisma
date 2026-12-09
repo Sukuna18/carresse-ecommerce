@@ -142,8 +142,11 @@ model HeroSlide {
   eyebrow          String?
   title            String
   copy             String
+  /// Photo de la bannière (pour une vidéo : son image de couverture).
   image            String
   imagePosition    String   @default("center")
+  /// Vidéo de la bannière (vide = une photo). Affichée seule quand le haut de l'accueil est en mode vidéo.
+  video            String   @default("")
   primaryCtaLabel  String?
   primaryCtaHref    String?
   secondaryCtaLabel String?
@@ -364,6 +367,8 @@ model ShopSettings {
   defaultWeightKg Decimal  @default(1) @db.Decimal(8, 3)
   /// Taux d'affichage : FCFA pour 1 dollar (l'euro est à parité fixe 655,957).
   usdRate         Decimal  @default(600) @db.Decimal(10, 3)
+  /// Haut de l'accueil : "carousel" (photos qui défilent) | "video" (une vidéo).
+  heroMode        String   @default("carousel")
   /// Livraison : "zones" (prix fixe par zone) | "whatsapp" (prix convenu sur WhatsApp) | "per_kg" (import, au kilo).
   deliveryMode    String   @default("zones")
   /// Zones / options de livraison : [{ id, name, price, delay }].

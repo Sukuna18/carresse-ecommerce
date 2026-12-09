@@ -23,6 +23,7 @@ import {
   TextInput,
 } from "@/common/components/admin/kit";
 import { EditorFooter, ImageField, validate, type FieldErrors } from "../../collections/components/editor-parts";
+import { MediaKindPicker, VideoField } from "@/common/components/admin/VideoField";
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
 
@@ -34,6 +35,7 @@ type HeroSlide = {
   copy: string;
   image: string;
   imagePosition: string;
+  video: string;
   primaryCtaLabel: string | null;
   primaryCtaHref: string | null;
   secondaryCtaLabel: string | null;
@@ -62,6 +64,7 @@ type SlideDraft = {
   copy: string;
   image: string;
   imagePosition: string;
+  video: string;
   primaryCtaLabel: string;
   primaryCtaHref: string;
   secondaryCtaLabel: string;
@@ -70,9 +73,9 @@ type SlideDraft = {
   sortOrder: number;
 };
 
-type SpotlightDraft = Omit<SlideDraft, "eyebrow" | "imagePosition" | "sortOrder">;
+type SpotlightDraft = Omit<SlideDraft, "eyebrow" | "imagePosition" | "sortOrder" | "video">;
 
-type Editing = { kind: "slide"; item: HeroSlide | null } | { kind: "spotlight"; item: Spotlight | null };
+type Editing = { kind: "slide"; item: HeroSlide | null; video?: boolean } | { kind: "spotlight"; item: Spotlight | null };
 
 const SLIDES_KEY = "hero-slides";
 const SLIDES_URL = "/hero-slides";
@@ -96,7 +99,23 @@ export default function BannersAdmin() {
   const { data: spotsData, isLoading: spotsLoading } = useFetch<Spotlight>(SPOTLIGHT_KEY, SPOTLIGHT_URL);
   const spots = spotsData?.results ?? [];
 
-  const visibleSlides = slides.filter((slide) => slide.active).length;
+  // Haut de l'accueil : des photos qui défilent, ou une vidéo (comme nadirbeauty).
+  const { data: settings } = useFetch<{ heroMode?: "carousel" | "video" }>("shop-settings", "/settings");
+  const videoMode = settings?.results[0]?.heroMode === "video";
+  const shown = slides.filter((slide) => Boolean(slide.video) === videoMode);
+  const visibleSlides = shown.filter((slide) => slide.active).length;
+
+  async function setHeroMode(video: boolean) {
+    try {
+      await myAxios.patch("/settings", { heroMode: video ? "video" : "carousel" });
+      toastMessage(video ? "Le haut de l'accueil affiche maintenant la vidéo" : "Le haut de l'accueil fait défiler les photos", "success");
+    } catch {
+      toastMessage("Le changement n'a pas pu être enregistré", "error");
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ["shop-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["storefront-home"] });
+    }
+  }
 
   /** Écrit les changements dans le cache tout de suite, avant la réponse du serveur. */
   function patchCachedSlides(changes: Record<number, Partial<HeroSlide>>) {
@@ -123,7 +142,7 @@ export default function BannersAdmin() {
   }
 
   async function move(index: number, direction: -1 | 1) {
-    const list = [...slides];
+    const list = [...shown];
     const target = index + direction;
     if (target < 0 || target >= list.length) return;
     [list[index], list[target]] = [list[target], list[index]];
@@ -142,7 +161,7 @@ export default function BannersAdmin() {
       title="Bannières"
       subtitle="Images de la page d'accueil"
       actions={
-        <Btn variant="primary" onClick={() => setEditing({ kind: "slide", item: null })}>
+        <Btn variant="primary" onClick={() => setEditing({ kind: "slide", item: null, video: videoMode })}>
           <Plus />
           Ajouter
         </Btn>
@@ -151,37 +170,48 @@ export default function BannersAdmin() {
       <div className="flex flex-col gap-6">
         {/* ── Carrousel ── */}
         <div className="flex flex-col gap-3">
-          <SectionHeading title="Carrousel d'accueil" hint="Les grandes images qui défilent en haut de la page d'accueil." />
+          <SectionHeading
+            title="Haut de l'accueil"
+            hint={videoMode ? "Une vidéo en grand, lue en boucle sans le son." : "Les grandes images qui défilent en haut de la page d'accueil."}
+          />
+          <div className="max-w-xs">
+            <MediaKindPicker value={videoMode ? "video" : "photo"} onChange={(kind) => void setHeroMode(kind === "video")} labels={{ photo: "Photos qui défilent", video: "Vidéo" }} />
+          </div>
+          {videoMode && !shown.some((slide) => slide.active) ? (
+            <p className="rounded-[14px] bg-[#FDECE9] px-4 py-3 text-[0.84rem] font-semibold text-[#9A3412]">
+              Aucune vidéo visible : en attendant, l&apos;accueil affiche les photos. Ajoutez une vidéo ci-dessous.
+            </p>
+          ) : null}
           {slidesLoading ? (
             <Loading />
           ) : (
             <Section
-              title={`${visibleSlides} visible${visibleSlides > 1 ? "s" : ""} sur ${slides.length}`}
+              title={videoMode ? (visibleSlides ? "Vidéo affichée : la première visible" : "Aucune vidéo visible") : `${visibleSlides} visible${visibleSlides > 1 ? "s" : ""} sur ${shown.length}`}
               action={
-                <Btn size="sm" variant="ghost" onClick={() => setEditing({ kind: "slide", item: null })}>
+                <Btn size="sm" variant="ghost" onClick={() => setEditing({ kind: "slide", item: null, video: videoMode })}>
                   <Plus />
-                  Image
+                  {videoMode ? "Vidéo" : "Image"}
                 </Btn>
               }
             >
-              {slides.length === 0 ? (
+              {shown.length === 0 ? (
                 <button
                   type="button"
-                  onClick={() => setEditing({ kind: "slide", item: null })}
+                  onClick={() => setEditing({ kind: "slide", item: null, video: videoMode })}
                   className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-[#D6CCC6] px-4 py-5 text-center text-[0.86rem] text-[#78716C] transition hover:bg-[#FBF9F8]"
                 >
-                  <span className="font-bold text-[#1C1917]">Aucune image dans le carrousel</span>
+                  <span className="font-bold text-[#1C1917]">{videoMode ? "Aucune vidéo" : "Aucune image dans le carrousel"}</span>
                   Touchez pour ajouter la première.
                 </button>
               ) : (
                 <ul className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", busy && "pointer-events-none opacity-60")}>
-                  {slides.map((slide, index) => (
+                  {shown.map((slide, index) => (
                     <SlideCard
                       key={slide.id}
                       slide={slide}
                       position={index + 1}
                       isFirst={index === 0}
-                      isLast={index === slides.length - 1}
+                      isLast={index === shown.length - 1}
                       onEdit={() => setEditing({ kind: "slide", item: slide })}
                       onToggle={() => toggleActive(slide)}
                       onMove={(direction) => void move(index, direction)}
@@ -226,6 +256,7 @@ export default function BannersAdmin() {
         <SlideEditor
           key={editing.item?.id ?? "new-slide"}
           slide={editing.item}
+          startAsVideo={editing.video ?? false}
           nextSortOrder={slides.reduce((max, slide) => Math.max(max, slide.sortOrder + 1), 0)}
           onClose={() => setEditing(null)}
         />
@@ -295,12 +326,14 @@ function SlideCard({
             className={cn("h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]", !slide.active && "opacity-50 grayscale")}
             style={{ objectPosition: slide.imagePosition || "center center" }}
           />
+        ) : slide.video ? (
+          <video src={`${slide.video}#t=0.1`} muted playsInline preload="metadata" className={cn("h-full w-full object-cover", !slide.active && "opacity-50 grayscale")} />
         ) : null}
         <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
         <span className="absolute left-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-white/90 px-2 text-[0.78rem] font-extrabold text-[#1C1917]">
           {position}
         </span>
-        {!slide.active ? <Badge className="absolute right-2 top-2">Masquée</Badge> : null}
+        {!slide.active ? <Badge className="absolute right-2 top-2">Masquée</Badge> : slide.video ? <Badge className="absolute right-2 top-2">Vidéo</Badge> : null}
         <span className="absolute inset-x-3 bottom-2.5">
           {slide.eyebrow ? (
             <span className="block truncate text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-white/80">{slide.eyebrow}</span>
@@ -527,10 +560,22 @@ function emptyToNull<T extends Record<string, unknown>>(values: T, keys: (keyof 
 
 /* ─── Éditeur d'image du carrousel ───────────────────────────────────────── */
 
-function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | null; nextSortOrder: number; onClose: () => void }) {
+function SlideEditor({
+  slide,
+  startAsVideo,
+  nextSortOrder,
+  onClose,
+}: {
+  slide: HeroSlide | null;
+  startAsVideo: boolean;
+  nextSortOrder: number;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const isNew = slide === null;
   const [moreOpen, setMoreOpen] = useState(false);
+  const isVideo = slide ? Boolean(slide.video) : startAsVideo;
+  const noun = isVideo ? "vidéo" : "image";
   const { draft, set, errors, setErrors } = useDraft<SlideDraft>(() =>
     slide
       ? {
@@ -540,6 +585,7 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
           copy: str(slide.copy),
           image: slide.image,
           imagePosition: slide.imagePosition || "center center",
+          video: slide.video ?? "",
           primaryCtaLabel: str(slide.primaryCtaLabel),
           primaryCtaHref: str(slide.primaryCtaHref),
           secondaryCtaLabel: str(slide.secondaryCtaLabel),
@@ -554,6 +600,7 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
           copy: "",
           image: "",
           imagePosition: "center center",
+          video: "",
           primaryCtaLabel: "",
           primaryCtaHref: "",
           secondaryCtaLabel: "",
@@ -573,16 +620,17 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
   const { mutate: save, isPending: saving } = useMutationApi<HeroSlide, Record<string, unknown>>(
     (data) => (slide ? { url: `${SLIDES_URL}/${slide.id}`, data } : { url: SLIDES_URL, data }),
     isNew ? "POST" : "PATCH",
-    { onSuccess: () => done(isNew ? "Image ajoutée au carrousel" : "Image enregistrée") },
+    { onSuccess: () => done(isNew ? (isVideo ? "Vidéo ajoutée" : "Image ajoutée au carrousel") : isVideo ? "Vidéo enregistrée" : "Image enregistrée") },
   );
   const { mutate: remove, isPending: deleting } = useMutationApi<unknown, void>(
     () => ({ url: `${SLIDES_URL}/${slide?.id}` }),
     "DELETE",
-    { onSuccess: () => done("Image supprimée") },
+    { onSuccess: () => done(isVideo ? "Vidéo supprimée" : "Image supprimée") },
   );
 
   function submit() {
-    const result = validate(heroSlideSchema, { ...draft, title: draft.title.trim() });
+    if (isVideo && !draft.video) return setErrors({ video: "Ajoutez la vidéo" });
+    const result = validate(heroSlideSchema, { ...draft, title: draft.title.trim(), video: isVideo ? draft.video : "" });
     if (result.errors) return setErrors(result.errors);
     save(
       emptyToNull(result.data as Record<string, unknown>, [
@@ -600,7 +648,7 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
     <Panel
       open
       onClose={onClose}
-      title={isNew ? "Nouvelle image" : "Modifier l'image"}
+      title={isNew ? `Nouvelle ${noun}` : `Modifier la ${noun}`}
       footer={
         <EditorFooter
           isNew={isNew}
@@ -609,12 +657,12 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
           onSave={submit}
           onCancel={onClose}
           onDelete={() => remove()}
-          deleteLabel="Supprimer l'image"
+          deleteLabel={`Supprimer la ${noun}`}
         />
       }
     >
       <div className="flex flex-col gap-4">
-        {draft.image ? (
+        {draft.image && !isVideo ? (
           <BannerPreview
             image={draft.image}
             imagePosition={draft.imagePosition}
@@ -626,8 +674,27 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
           />
         ) : null}
 
-        <Section title="Image">
+        {isVideo ? (
+          <Section title="Vidéo">
+            <div className="flex flex-col gap-4">
+              <VideoField
+                value={draft.video}
+                onChange={(url) => set("video", url)}
+                onCover={(url) => set("image", url)}
+                error={errors.video}
+              />
+              <p className="text-[0.78rem] text-[#78716C]">
+                Lue en boucle et sans le son, comme sur Instagram. Pour qu&apos;elle démarre vite en 4G, préférez une vidéo courte (moins de 30 s) en 1080p.
+              </p>
+            </div>
+          </Section>
+        ) : null}
+
+        <Section title={isVideo ? "Image de couverture" : "Image"}>
           <div className="flex flex-col gap-4">
+            {isVideo ? (
+              <p className="text-[0.78rem] text-[#78716C]">Affichée le temps que la vidéo charge. Prise automatiquement dans la vidéo, remplaçable.</p>
+            ) : null}
             <ImageField
               value={draft.image}
               onChange={(url) => set("image", url)}
@@ -649,7 +716,7 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
 
         <Section title="Textes">
           <div className="flex flex-col gap-4">
-            <Field label="Titre" error={errors.title}>
+            <Field label="Titre" hint={isVideo ? "Facultatif : sans aucun texte, la vidéo s'affiche seule, en entier." : undefined} error={errors.title}>
               <TextInput value={draft.title} onChange={(event) => set("title", event.target.value)} placeholder="Ex. La nouvelle collection est là" />
             </Field>
             <Field label="Texte" hint="Facultatif — une phrase sous le titre.">
@@ -670,7 +737,7 @@ function SlideEditor({ slide, nextSortOrder, onClose }: { slide: HeroSlide | nul
 
         <Section title="Affichage">
           <SwitchRow
-            label="Visible dans le carrousel"
+            label={isVideo ? "Visible sur l'accueil" : "Visible dans le carrousel"}
             hint={draft.active ? "Affichée sur la boutique" : "Masquée, conservée pour plus tard"}
             checked={draft.active}
             onChange={(checked) => set("active", checked)}

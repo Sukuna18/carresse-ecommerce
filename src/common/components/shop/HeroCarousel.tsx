@@ -13,6 +13,8 @@ export interface HeroSlide {
   copy: string;
   image: string;
   imagePosition?: string | null;
+  /** Vidéo (lue en boucle, sans son) ; `image` sert alors de couverture. */
+  video?: string;
   primaryCtaLabel: string | null;
   primaryCtaHref: string | null;
   secondaryCtaLabel: string | null;
@@ -46,12 +48,14 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   }, [items.length, next, current]);
 
   const slide = items[current];
+  // Vidéo sans aucun texte : affichée pleine, sans voile ni bouton.
+  const bare = !slide.title && !slide.copy && !slide.primaryCtaLabel && !slide.badge && !slide.eyebrow;
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8">
-      {/* Mobile : photo nette en haut, texte en dessous. À partir de sm : texte sur la photo. */}
+    <section className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Mobile : photo (ou vidéo) nette en haut, texte en dessous. À partir de sm : texte sur la photo. */}
       <div className="relative w-full overflow-hidden rounded-2xl bg-shop-surface ring-1 ring-shop-line sm:h-[420px] sm:ring-0 lg:h-[480px]">
-        <div className="relative h-[230px] sm:absolute sm:inset-0 sm:h-auto">
+        <div className={"relative sm:absolute sm:inset-0 sm:h-auto " + (bare ? "h-[340px]" : "h-[230px]")}>
         {items.map((s, i) => (
           <div
             key={s.id}
@@ -59,13 +63,29 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             style={{ opacity: i === current ? 1 : 0 }}
             aria-hidden={i !== current}
           >
-            <Image src={s.image} alt="" fill priority={i === 0} className="object-cover" style={{ objectPosition: s.imagePosition ?? "center" }} sizes="(max-width: 1280px) 100vw, 1280px" />
+            {s.video ? (
+              // Lecture automatique en muet (seule façon permise sur téléphone), couverture le temps du chargement.
+              <video
+                src={s.video}
+                poster={s.image || undefined}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                className="h-full w-full object-cover"
+                style={{ objectPosition: s.imagePosition ?? "center" }}
+              />
+            ) : (
+              <Image src={s.image} alt="" fill priority={i === 0} className="object-cover" style={{ objectPosition: s.imagePosition ?? "center" }} sizes="(max-width: 1280px) 100vw, 1280px" />
+            )}
           </div>
         ))}
         </div>
 
-        <div className="absolute inset-0 hidden bg-gradient-to-r from-shop-bg/95 via-shop-bg/55 to-transparent sm:block" />
+        {!bare && <div className="absolute inset-0 hidden bg-gradient-to-r from-shop-bg/95 via-shop-bg/55 to-transparent sm:block" />}
 
+        {!bare && (
         <div className="relative sm:absolute sm:inset-0 sm:flex sm:items-center">
           <div key={slide.id} className="w-full max-w-2xl p-5 sm:p-12" style={{ animation: "fade-up 0.6s ease-out" }}>
             {(slide.badge || slide.eyebrow) && (
@@ -74,10 +94,12 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                 {slide.badge ?? slide.eyebrow}
               </span>
             )}
-            <h1 className="font-display text-[1.7rem] font-extrabold leading-[1.05] tracking-tight text-shop-ink sm:text-[2.8rem] lg:text-[3.4rem]">
-              {slide.title}
-            </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-shop-ink-soft sm:mt-4 sm:text-base">{slide.copy}</p>
+            {slide.title ? (
+              <h1 className="font-display text-[1.7rem] font-extrabold leading-[1.05] tracking-tight text-shop-ink sm:text-[2.8rem] lg:text-[3.4rem]">
+                {slide.title}
+              </h1>
+            ) : null}
+            {slide.copy ? <p className="mt-3 max-w-lg text-sm leading-relaxed text-shop-ink-soft sm:mt-4 sm:text-base">{slide.copy}</p> : null}
             <div className="mt-5 flex flex-wrap gap-3 sm:mt-6">
               <Link
                 href={slide.primaryCtaHref ?? "/produits"}
@@ -96,6 +118,7 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             </div>
           </div>
         </div>
+        )}
 
         {items.length > 1 && (
           <>
