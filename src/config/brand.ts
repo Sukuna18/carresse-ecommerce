@@ -40,7 +40,7 @@ export const BRAND = {
   /** Indicatif utilisé pour les numéros à 9 chiffres (WhatsApp). */
   phoneCountryCode: "221",
   /** WhatsApp de la boutique (remplaçable par NEXT_PUBLIC_SHOP_WHATSAPP). */
-  whatsapp: "+221 77 000 00 00",
+  whatsapp: "+221 77 589 67 31",
   /** Adresse publique par défaut (remplaçable par NEXT_PUBLIC_APP_URL). */
   defaultUrl: "https://auracaresse.com",
 
