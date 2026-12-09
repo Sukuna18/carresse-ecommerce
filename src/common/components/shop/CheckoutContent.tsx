@@ -169,6 +169,24 @@ export default function CheckoutContent() {
   const [paypalPlaced, setPaypalPlaced] = useState<PayPalPlaced | null>(null);
   const [paypalBusy, setPaypalBusy] = useState(false);
   const [paypalError, setPaypalError] = useState<string | null>(null);
+  const [paypalLeft, setPaypalLeft] = useState<PayPalPlaced | null>(null);
+  // Retour sur cette page sans être passé par /paypal/retour : PayPal fermé sans payer (app installée
+  // sur iPhone, où PayPal s'ouvre par-dessus l'app) ou bouton « retour ». La cliente retrouve sa
+  // commande, avec le bouton pour payer avec PayPal (ou un autre moyen).
+  useEffect(() => {
+    if (!paypalLeft) return;
+    const url = `/commande/${encodeURIComponent(paypalLeft.reference)}?${paypalLeft.token ? `t=${encodeURIComponent(paypalLeft.token)}&` : ""}paypal=annule`;
+    const back = (event?: Event) => {
+      if (event?.type === "pageshow" && !(event as PageTransitionEvent).persisted) return;
+      if (document.visibilityState === "visible") window.location.replace(url);
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("pageshow", back);
+    };
+  }, [paypalLeft]);
   const methods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
   const paiement = (methods.includes(form.paiement as PaymentMethod) ? form.paiement : methods[0]) as PaymentMethod | undefined;
   const selectedOption = options.find((o) => o.id === livraison);
@@ -273,6 +291,7 @@ export default function CheckoutContent() {
       await goToPayPal(order.reference, order.token);
       rememberOrder({ reference: order.reference, number: order.number, token: order.token, total: order.total, createdAt: new Date().toISOString() });
       clearCart();
+      setPaypalLeft(order);
     } catch (err) {
       setPaypalError(err instanceof Error ? err.message : "PayPal ne répond pas. Réessayez dans un instant.");
       setPaypalBusy(false);
