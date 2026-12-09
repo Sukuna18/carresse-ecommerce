@@ -163,7 +163,12 @@ export default function CheckoutContent() {
   });
   // Option et moyen choisis : le premier disponible tant que le client n'a rien choisi.
   const livraison = options.some((o) => o.id === form.livraison) ? form.livraison : (options[0]?.id ?? "");
-  const [paypalState, setPaypalState] = useState<"opening" | "pending" | null>(null);
+  // PayPal (comme nadirbeauty) : la commande est créée, on reste sur le paiement le temps d'ouvrir
+  // PayPal ; en cas d'échec, l'erreur s'affiche et le même bouton réessaie avec la même commande.
+  type PayPalPlaced = { reference: string; number: number | null; token: string | null; total: number; cart: string };
+  const [paypalPlaced, setPaypalPlaced] = useState<PayPalPlaced | null>(null);
+  const [paypalBusy, setPaypalBusy] = useState(false);
+  const [paypalError, setPaypalError] = useState<string | null>(null);
   const methods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
   const paiement = (methods.includes(form.paiement as PaymentMethod) ? form.paiement : methods[0]) as PaymentMethod | undefined;
   const selectedOption = options.find((o) => o.id === livraison);
@@ -173,6 +178,8 @@ export default function CheckoutContent() {
       ? (quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
       : (selectedOption?.price ?? 0);
   const discount = promoData?.discount ?? 0;
+  // Ce que contient la commande : si rien n'a changé, une commande PayPal déjà créée est reprise.
+  const cartSignature = JSON.stringify([items.map((it) => [it.productId, it.quantity, it.selectedOptions]), livraison, promoData?.id ?? null, form]);
   const beforeFee = subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0);
   // Frais PayPal (réglés dans l'admin) : le serveur fait le même calcul et l'ajoute au total.
   const feeSettings = { paypalFeePercent: shopSettings?.paypalFeePercent ?? 0, paypalFeeFixed: shopSettings?.paypalFeeFixed ?? 0 };
@@ -185,6 +192,14 @@ export default function CheckoutContent() {
     onSuccess: (res) => {
       const placed = res.order;
       const token: string | null = res.accessToken ?? null;
+      if (placed.paiement === "paypal") {
+        // Pas d'écran « commande enregistrée » : direction PayPal, le panier reste tant que PayPal n'est pas ouvert.
+        const pending = { reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), cart: cartSignature };
+        setPaypalPlaced(pending);
+        clearDraftKey();
+        void startPayPal(pending);
+        return;
+      }
       setOrderRef(placed.reference);
       setOrderNumber(placed.number ?? null);
       setOrderToken(token);
@@ -194,16 +209,6 @@ export default function CheckoutContent() {
       rememberOrder({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), createdAt: new Date().toISOString() });
       clearCart();
       clearDraftKey();
-      if (placed.paiement === "paypal") {
-        // PayPal : le client part payer sur la page PayPal, puis revient sur /paypal/retour.
-        setPaypalState("opening");
-        setStep("confirmation");
-        goToPayPal(placed.reference, token).catch((err: Error) => {
-          toastMessage(`${err.message} Vous pouvez payer depuis la page de votre commande.`, "error");
-          setPaypalState("pending");
-        });
-        return;
-      }
       if (placed.paiement === "card") {
         // Paiement par carte : formulaire Stripe dans une fenêtre, sans quitter le site.
         setCardSheet({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total) });
@@ -260,7 +265,26 @@ export default function CheckoutContent() {
     setStep(target);
   };
 
+  /** Ouvre PayPal pour la commande créée ; le panier n'est vidé qu'une fois PayPal ouvert. */
+  async function startPayPal(order: PayPalPlaced) {
+    setPaypalBusy(true);
+    setPaypalError(null);
+    try {
+      await goToPayPal(order.reference, order.token);
+      rememberOrder({ reference: order.reference, number: order.number, token: order.token, total: order.total, createdAt: new Date().toISOString() });
+      clearCart();
+    } catch (err) {
+      setPaypalError(err instanceof Error ? err.message : "PayPal ne répond pas. Réessayez dans un instant.");
+      setPaypalBusy(false);
+    }
+  }
+
   const submitOrder = () => {
+    // Même panier qu'une commande PayPal déjà créée (PayPal n'a pas pu s'ouvrir) : on réessaie avec elle.
+    if (paiement === "paypal" && paypalPlaced && paypalPlaced.cart === cartSignature) {
+      void startPayPal(paypalPlaced);
+      return;
+    }
     if (!paiement) {
       toastMessage("Aucun moyen de paiement disponible pour le moment. Contactez la boutique.", "error");
       return;
@@ -288,11 +312,7 @@ export default function CheckoutContent() {
           prenom={placedPrenom || form.prenom}
           manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
           payment={
-            paypalState === "opening"
-              ? "paypal-opening"
-              : paypalState === "pending"
-                ? "paypal-pending"
-                : manual
+            manual
               ? "manual-pending"
               : manualOutcome === "sent"
                 ? "manual-sent"
@@ -348,7 +368,8 @@ export default function CheckoutContent() {
   // Évite le flash avant lecture du cookie client
   if (!hydrated || !cartHydrated) return <ContentLoader />;
 
-  if (items.length === 0) {
+  // Départ vers PayPal : le panier vient d'être vidé, on garde l'étape de paiement le temps de quitter la page.
+  if (items.length === 0 && !paypalBusy) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-6xl flex-col items-center justify-center px-4 py-16 text-center">
         <h1 className="font-display font-extrabold tracking-tight text-[2rem] text-shop-ink">
@@ -532,14 +553,21 @@ export default function CheckoutContent() {
                   </p>
                 )}
               </div>
+              {paiement === "paypal" && paypalError ? (
+                <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {paypalError} Appuyez à nouveau sur le bouton pour réessayer.
+                </p>
+              ) : null}
               <div className="flex gap-3">
                 <button onClick={() => setStep("livraison")} className="border border-stone-300 px-6 py-4 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-stone-600 hover:border-shop-accent">← Retour</button>
                 <button
                   onClick={submitOrder}
-                  disabled={createOrder.isPending || !paiement}
+                  disabled={createOrder.isPending || paypalBusy || !paiement}
                   className="flex-1 bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white hover:bg-shop-accent-dark disabled:opacity-50 rounded-full"
                 >
-                  {createOrder.isPending
+                  {paypalBusy && paiement === "paypal"
+                    ? "Ouverture de PayPal…"
+                    : createOrder.isPending
                     ? "Envoi en cours…"
                     : paiement === "card"
                       ? `Payer par carte · ${formatPrice(total)}`
