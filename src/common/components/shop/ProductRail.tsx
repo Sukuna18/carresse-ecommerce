@@ -24,7 +24,7 @@ export default function ProductRail({
     <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div className="relative">
         <SectionHeader title={title} subtitle={subtitle} href={href} />
-        <div ref={ref} className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0">
+        <div ref={ref} className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0 sm:scroll-px-0">
           {products.map((p) => (
             <div key={p.id} className="w-[46%] shrink-0 snap-start sm:w-[31%] md:w-[23.5%] lg:w-[18.8%]">
               <ProductCard p={p} />
