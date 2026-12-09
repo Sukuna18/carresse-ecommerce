@@ -40,8 +40,8 @@ const SLIDE_DURATION = 5000;
 const SWIPE = 40;
 
 /**
- * Bannière du haut de l'accueil, sur le modèle de nadirbeauty : portrait 4:5 sur téléphone
- * (16:9 sur ordinateur), presque bord à bord, défilement au doigt, points centrés en bas,
+ * Bannière du haut de l'accueil, sur le modèle de nadirbeauty : carrée sur téléphone
+ * (21:9 sur ordinateur), presque bord à bord, défilement au doigt, points centrés en bas,
  * bouton principal blanc et secondaire en contour. Une vidéo sans texte s'affiche pleine.
  */
 export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
@@ -68,7 +68,7 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   return (
     <section className="mx-auto w-full max-w-7xl px-2 sm:px-4 lg:px-8">
       <div
-        className="relative min-h-[460px] select-none overflow-hidden rounded-[22px] bg-shop-ink [aspect-ratio:4/5] lg:min-h-[520px] lg:[aspect-ratio:16/9]"
+        className="relative min-h-[340px] select-none overflow-hidden rounded-[22px] bg-shop-ink [aspect-ratio:1/1] lg:min-h-[440px] lg:[aspect-ratio:21/9]"
         onTouchStart={(e) => (dragStart.current = e.touches[0].clientX)}
         onTouchEnd={(e) => dragEnd(e.changedTouches[0].clientX)}
         onMouseDown={(e) => (dragStart.current = e.clientX)}

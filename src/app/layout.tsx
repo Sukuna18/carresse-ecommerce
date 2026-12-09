@@ -8,6 +8,7 @@ import NextTopLoader from "nextjs-toploader";
 import PwaRegister from "@/common/components/layout/PwaRegister";
 import StoreHydration from "@/common/components/layout/StoreHydration";
 import QueryProvider from "@/common/components/query-provider/QueryProvider";
+import PullToRefresh from "@/common/components/layout/PullToRefresh";
 import { startupImages } from "@/lib/splash";
 
 // Titres : serif élégante, dans l'esprit du logo CARESSE.
@@ -87,6 +88,8 @@ export default function RootLayout({
         <NextTopLoader color={BRAND.colors.accent} height={3} showSpinner={false} shadow={`0 0 10px ${BRAND.colors.accent},0 0 5px ${BRAND.colors.accent}`} zIndex={9999} />
         <QueryProvider>
           {children}
+          {/* Tirer pour recharger dans l'app installée (comme nadirbeauty). */}
+          <PullToRefresh />
         </QueryProvider>
       </body>
     </html>
