@@ -41,14 +41,20 @@ self.addEventListener("push", (event) => {
   }
   const title = payload.title || self.registration.scope.replace(/^https?:\/\//, "").replace(/\/$/, "");
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: payload.body ?? "",
-      icon: payload.icon ?? "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      data: { url: payload.url ?? "/" },
-      tag: payload.tag,
-      vibrate: [200, 100, 200],
-    }),
+    Promise.all([
+      self.registration.showNotification(title, {
+        body: payload.body ?? "",
+        icon: payload.icon ?? "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        data: { url: payload.url ?? "/" },
+        tag: payload.tag,
+        vibrate: [200, 100, 200],
+      }),
+      // Prévient les pages ouvertes (ex. l'admin recharge ses commandes tout de suite).
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((list) => list.forEach((client) => client.postMessage({ type: "push", tag: payload.tag ?? null }))),
+    ]),
   );
 });
 

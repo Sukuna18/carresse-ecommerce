@@ -41,6 +41,7 @@ export default function LivreurPanel({
   const done = (message: string) => {
     toastMessage(message, "success");
     queryClient.invalidateQueries({ queryKey: ["logistics"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
     onClose();
   };
 

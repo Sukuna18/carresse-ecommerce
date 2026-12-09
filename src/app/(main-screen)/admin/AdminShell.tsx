@@ -4,7 +4,8 @@ import { BRAND } from "@/config/brand";
 import OrderAlerts from "@/common/components/admin/OrderAlerts";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import {
   Bell,
@@ -68,9 +69,24 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Même clé + URL que la page Commandes : le cache est partagé.
-  const { data: ordersData } = useFetch<OrderLite>("admin-orders", "/orders");
+  // Même clé + URL que la page Commandes : le cache est partagé. Rechargé toutes les 30 s
+  // (seulement quand l'admin est à l'écran) : une nouvelle commande apparaît sans recharger.
+  const { data: ordersData } = useFetch<OrderLite>("admin-orders", "/orders", true, { refetchInterval: 30_000 });
   const pendingCount = (ordersData?.results ?? []).filter((o) => o.status === "PENDING").length;
+  const queryClient = useQueryClient();
+
+  // Notification reçue (nouvelle commande, paiement…) : on recharge sans attendre les 30 s.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "push") return;
+      for (const key of ["admin-orders", "admin-order", "admin-dashboard", "logistics", "notif-stats"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [queryClient]);
 
   // Ferme le tiroir mobile à chaque changement de page.
   const [lastPath, setLastPath] = useState(pathname);

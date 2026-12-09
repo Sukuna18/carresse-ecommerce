@@ -59,7 +59,11 @@ export default function AdminReviews() {
     [reviews, filter],
   );
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["reviews"] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["reviews"] });
+    // Les avis approuvés s'affichent sur la fiche produit.
+    void queryClient.invalidateQueries({ queryKey: ["storefront-product"] });
+  };
 
   const { mutate: updateReview, isPending: updating, variables: updatingVars } = useMutationApi<Review, { id: number; approved: boolean }>(
     (d) => ({ url: `/reviews/${d.id}`, data: { approved: d.approved } }),

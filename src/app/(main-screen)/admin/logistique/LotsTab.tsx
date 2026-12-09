@@ -104,6 +104,7 @@ export default function LotsTab() {
     queryClient.invalidateQueries({ queryKey: ["lots-eligible"] });
     queryClient.invalidateQueries({ queryKey: ["logistics"] });
     queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["admin-order"] });
   };
 

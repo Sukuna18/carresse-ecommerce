@@ -27,7 +27,7 @@ interface Review { id: number; prenom: string; rating: number; body: string; cre
 
 export default function ProductDetailContent({ slug }: { slug: string }) {
   const formatPrice = usePrice();
-  const { data, isLoading } = useFetch<{ product: ProductDetail; reviews: Review[] }>(`product-${slug}`, `/storefront/products/${slug}`);
+  const { data, isLoading } = useFetch<{ product: ProductDetail; reviews: Review[] }>("storefront-product", `/storefront/products/${slug}`);
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});

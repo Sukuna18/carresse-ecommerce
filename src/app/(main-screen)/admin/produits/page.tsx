@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
-import { useFetch, useMutationApi } from "@/hooks/useApi";
+import { useFetch, useMutationApi, invalidateStorefront } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import {
   AdminPage,
@@ -45,6 +45,7 @@ export default function AdminProducts() {
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    void invalidateStorefront(queryClient);
     queryClient.invalidateQueries({ queryKey: ["admin-product"] });
   };
 

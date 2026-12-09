@@ -5,6 +5,7 @@ import { verifyAuth } from "@/lib/auth";
 import { getShopSettings } from "@/lib/shop-settings";
 import { normalizeZones } from "@/lib/delivery";
 import { stripeConfigured } from "@/lib/stripe";
+import { paypalConfigured } from "@/lib/paypal";
 
 const optionalUrl = z
   .string()
@@ -29,11 +30,13 @@ const schema = z.object({
   waveUrl: optionalUrl,
   orangeMoneyUrl: optionalUrl,
   orangeMoneyNumber: z.string().trim().max(40).transform((v) => v || null),
+  paypalFeePercent: z.number().min(0, "Frais PayPal : 0 % minimum").max(20, "Frais PayPal : 20 % maximum"),
+  paypalFeeFixed: z.number().int().min(0).max(100_000),
 });
 
 /** Réglages + état de Stripe (configuré dans .env, lecture seule ici). */
 async function view() {
-  return { ...(await getShopSettings()), stripeEnabled: stripeConfigured && Boolean(process.env.STRIPE_PUBLISHABLE_KEY), stripeLive: process.env.STRIPE_SECRET_KEY?.includes("_live_") ?? false };
+  return { ...(await getShopSettings()), paypalEnabled: paypalConfigured(), paypalLive: process.env.PAYPAL_ENV === "live", stripeEnabled: stripeConfigured && Boolean(process.env.STRIPE_PUBLISHABLE_KEY), stripeLive: process.env.STRIPE_SECRET_KEY?.includes("_live_") ?? false };
 }
 
 export async function GET(req: NextRequest) {

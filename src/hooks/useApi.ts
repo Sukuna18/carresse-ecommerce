@@ -4,6 +4,7 @@ import {
   useQuery,
   useMutation,
   UseMutationOptions,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 
@@ -50,20 +51,55 @@ function normalizeResponse<T>(raw: unknown): Response<T> {
   return { total_elements: results.length, total_pages: 1, has_next: false, page_number: 1, page_size: results.length, results };
 }
 
-export function useFetch<T>(key: string, url: string, enabled = true) {
-  return useQuery<Response<T>>({
+/** Options en plus : `refetchInterval` (ms) pour recharger tout seul, ex. les commandes dans l'admin. */
+interface FetchOptions {
+  refetchInterval?: number;
+}
+
+const LIST_STALE_TIME = 1000 * 60 * 5;
+
+function listQuery<T>(key: string, url: string) {
+  return {
     queryKey: [key, { url }],
-    queryFn: async () => {
-      const response = await myAxios.get(url);
-      return normalizeResponse<T>(response.data);
-    },
+    queryFn: async () => normalizeResponse<T>((await myAxios.get(url)).data),
+    staleTime: LIST_STALE_TIME,
+  };
+}
+
+export function useFetch<T>(key: string, url: string, enabled = true, options?: FetchOptions) {
+  return useQuery<Response<T>>({
+    ...listQuery<T>(key, url),
     enabled,
-    staleTime: 1000 * 60 * 5,
     retry: 2,
+    refetchInterval: options?.refetchInterval,
   });
 }
 
-export function useFetchOne<T>(key: string, url: string | null, enabled = true) {
+/**
+ * Charge à l'avance ce que lira `useFetch(key, url)` (même clé, même cache) : la page s'ouvre
+ * alors déjà remplie. Sans effet si la donnée est déjà là et récente.
+ */
+export function prefetchFetch(queryClient: QueryClient, key: string, url: string) {
+  return queryClient.prefetchQuery(listQuery(key, url));
+}
+
+/**
+ * Clés des données de la boutique. Après une modification dans l'admin (produit, collection,
+ * avis…), on les invalide pour que la vitrine ouverte dans la même session soit à jour tout de suite.
+ */
+export const STOREFRONT_KEYS = [
+  "storefront-home",
+  "storefront-products",
+  "storefront-product",
+  "storefront-collections",
+  "storefront-collection",
+] as const;
+
+export function invalidateStorefront(queryClient: QueryClient) {
+  return Promise.all(STOREFRONT_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+}
+
+export function useFetchOne<T>(key: string, url: string | null, enabled = true, options?: FetchOptions) {
   return useQuery<T>({
     queryKey: [key, url],
     queryFn: async () => {
@@ -78,8 +114,9 @@ export function useFetchOne<T>(key: string, url: string | null, enabled = true) 
       return raw as T;
     },
     enabled: enabled && !!url,
-    staleTime: 1000 * 60 * 5,
+    staleTime: LIST_STALE_TIME,
     retry: 2,
+    refetchInterval: options?.refetchInterval,
   });
 }
 

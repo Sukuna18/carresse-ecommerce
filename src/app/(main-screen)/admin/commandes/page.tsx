@@ -98,6 +98,7 @@ export default function AdminCommandes() {
     {
       onSuccess: (result, variables) => {
         queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+        queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
         queryClient.invalidateQueries({ queryKey: ["admin-order"] });
         queryClient.invalidateQueries({ queryKey: ["logistics"] });
         setActionsOpen(false);

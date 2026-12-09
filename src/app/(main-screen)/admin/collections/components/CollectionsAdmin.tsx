@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, Star } from "lucide-react";
-import { useFetch, useMutationApi } from "@/hooks/useApi";
+import { useFetch, useMutationApi, invalidateStorefront } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { collectionSchema } from "@/validations/adminSchema";
 import {
@@ -247,7 +247,8 @@ function CollectionEditor({
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
-    void queryClient.invalidateQueries({ queryKey: ["storefront-collections"] });
+    // Vitrine (accueil, listes, fiches) à jour tout de suite dans la même session.
+    void invalidateStorefront(queryClient);
   };
 
   const { mutate: save, isPending: saving } = useMutationApi<Collection, Record<string, unknown>>(

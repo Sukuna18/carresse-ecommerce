@@ -52,7 +52,7 @@ function StatCard({ href, label, value, hint, color }: { href: string; label: st
 }
 
 export default function AdminHome() {
-  const { data, isLoading } = useFetchOne<Dashboard>("admin-dashboard", "/dashboard");
+  const { data, isLoading } = useFetchOne<Dashboard>("admin-dashboard", "/dashboard", true, { refetchInterval: 30_000 });
 
   const now = new Date();
   const greeting = now.getHours() < 18 ? "Bonjour" : "Bonsoir";

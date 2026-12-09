@@ -68,6 +68,7 @@ export default function AdminLogistique() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["logistics"] });
     queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["admin-order"] });
   };
 

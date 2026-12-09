@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "nextjs-toploader/app";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, ChevronDown, ImagePlus, Loader2, Plus, Star, Trash2, X } from "lucide-react";
-import { useFetch, useMutationApi } from "@/hooks/useApi";
+import { useFetch, useMutationApi, invalidateStorefront } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { PRODUCT_CATEGORIES } from "@/common/constants";
 import { productSchema } from "@/validations/adminSchema";
@@ -337,6 +337,7 @@ export function ProductForm({ product }: { product?: Product }) {
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+        void invalidateStorefront(queryClient);
         toastMessage("Produit supprimé", "success");
         router.push("/admin/produits");
       },
@@ -515,12 +516,14 @@ export function ProductForm({ product }: { product?: Product }) {
         // Le POST ignore `disabled` : on applique le statut juste après la création.
         if (draft.disabled) await patchProduct({ id: created.id, body: { disabled: true } });
         queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+        void invalidateStorefront(queryClient);
         setBaseline(draft);
         toastMessage("Produit créé", "success");
         router.replace(`/admin/produits/${created.id}`);
       } else {
         const saved = await patchProduct({ id: product.id, body: payload });
         queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+        void invalidateStorefront(queryClient);
         queryClient.invalidateQueries({ queryKey: ["admin-product"] });
         const next = { ...toDraft(saved), options: draft.options };
         setBaseline(next);

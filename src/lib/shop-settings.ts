@@ -3,11 +3,12 @@ import { BRAND } from "@/config/brand";
 import { DEFAULT_RATES } from "@/lib/shipping";
 import { DEFAULT_ZONES, normalizeZones, type DeliveryMode, type DeliverySettings, type DeliveryZone } from "@/lib/delivery";
 import type { PaymentSettings } from "@/lib/payments";
+import type { PaymentFeeSettings } from "@/lib/payment-fees";
 
 /** Haut de l'accueil : photos qui défilent, ou une vidéo. */
 export type HeroMode = "carousel" | "video";
 
-export type ShopSettingsView = DeliverySettings & PaymentSettings & { usdRate: number; heroMode: HeroMode };
+export type ShopSettingsView = DeliverySettings & PaymentSettings & PaymentFeeSettings & { usdRate: number; heroMode: HeroMode };
 
 function readMode(value: string): DeliveryMode {
   if (value === "per_kg") return BRAND.modules.importLogistics ? "per_kg" : "zones";
@@ -40,5 +41,7 @@ export async function getShopSettings(): Promise<ShopSettingsView> {
     waveUrl: row.waveUrl?.trim() || null,
     orangeMoneyUrl: row.orangeMoneyUrl?.trim() || null,
     orangeMoneyNumber: row.orangeMoneyNumber?.trim() || null,
+    paypalFeePercent: Number(row.paypalFeePercent) || 0,
+    paypalFeeFixed: row.paypalFeeFixed || 0,
   };
 }

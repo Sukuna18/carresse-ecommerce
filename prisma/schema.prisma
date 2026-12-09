@@ -263,6 +263,8 @@ model Order {
   subtotal       Decimal      @db.Decimal(10, 2)
   discount       Decimal      @default(0) @db.Decimal(10, 2)
   total          Decimal      @db.Decimal(10, 2)
+  /// Frais du moyen de paiement (PayPal), compris dans le total.
+  paymentFee     Decimal      @default(0) @db.Decimal(10, 2)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -369,6 +371,9 @@ model ShopSettings {
   usdRate         Decimal  @default(600) @db.Decimal(10, 3)
   /// Haut de l'accueil : "carousel" (photos qui défilent) | "video" (une vidéo).
   heroMode        String   @default("carousel")
+  /// Frais PayPal ajoutés au total quand le client paie par PayPal : pourcentage + montant fixe (FCFA). 0 = sans frais.
+  paypalFeePercent Decimal @default(0) @db.Decimal(5, 2)
+  paypalFeeFixed   Int     @default(0)
   /// Livraison : "zones" (prix fixe par zone) | "whatsapp" (prix convenu sur WhatsApp) | "per_kg" (import, au kilo).
   deliveryMode    String   @default("zones")
   /// Zones / options de livraison : [{ id, name, price, delay }].

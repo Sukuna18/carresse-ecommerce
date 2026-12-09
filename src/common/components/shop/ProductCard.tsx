@@ -3,6 +3,8 @@ import { usePrice } from "@/store/useCurrencyStore";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { prefetchFetch } from "@/hooks/useApi";
 // Variante de useRouter qui affiche la barre de chargement pendant router.push/replace.
 import { useRouter } from "nextjs-toploader/app";
 import { Loader2, Plus, Heart } from "lucide-react";
@@ -54,6 +56,10 @@ function productBadges(p: Product) {
 
 export default function ProductCard({ p }: { p: Product }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  // Dès que le doigt touche la carte (ou que la souris la survole), la fiche se charge :
+  // elle s'ouvre le plus souvent déjà remplie. Même clé que la fiche, donc aucun double appel.
+  const prefetch = () => void prefetchFetch(queryClient, "storefront-product", `/storefront/products/${p.slug}`);
   const [loading, setLoading] = useState(false);
   const addToCart = useCartStore((s) => s.addToCart);
   const isAuthenticated = useCustomerStore((s) => !!s.customer);
@@ -88,7 +94,7 @@ export default function ProductCard({ p }: { p: Product }) {
   };
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-shop-surface ring-1 ring-shop-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.25)]">
+    <article onPointerEnter={prefetch} onTouchStart={prefetch} className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-shop-surface ring-1 ring-shop-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.25)]">
       <Link href={`/produits/${p.slug}`} className="relative block aspect-square overflow-hidden bg-shop-bg">
         <Image
           src={p.image}

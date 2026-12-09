@@ -15,6 +15,7 @@ import { BRAND } from "@/config/brand";
 import { deliveryChargedOnline, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
+import { paymentFeeFor } from "@/lib/payment-fees";
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -185,7 +186,8 @@ export async function POST(req: NextRequest) {
           shipping,
           subtotal,
           discount,
-          total: subtotal - discount + shipping,
+          paymentFee: paymentFeeFor(settings, body.paiement, subtotal - discount + shipping),
+          total: subtotal - discount + shipping + paymentFeeFor(settings, body.paiement, subtotal - discount + shipping),
           items: { create: lines },
         },
         include: { items: true },

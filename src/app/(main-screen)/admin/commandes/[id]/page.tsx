@@ -109,6 +109,7 @@ export default function AdminCommandeDetail() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-order"] });
     queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["logistics"] });
   };
 
@@ -141,6 +142,7 @@ export default function AdminCommandeDetail() {
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+        queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
         toastMessage("Commande supprimée", "success");
         router.push("/admin/commandes");
       },
