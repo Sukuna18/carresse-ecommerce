@@ -7,7 +7,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   // Build autonome (image Docker construite par GitHub Actions) : server.js + le
   // strict nécessaire de node_modules, sans pnpm ni code source sur le serveur.
-  output: "standalone",
+  // Pas sur Vercel : il empaquette lui-même les fonctions, et le build autonome
+  // (liens symboliques pnpm) y produit un paquet refusé.
+  output: process.env.VERCEL ? undefined : "standalone",
   // Racine du projet explicite (un autre package-lock.json existe plus haut sur le WSL).
   outputFileTracingRoot: root,
   turbopack: { root },

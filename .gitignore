@@ -45,3 +45,7 @@ uploads/
 
 /test-results
 /playwright-report
+
+# Connexion Vercel CLI propre au projet
+.vercel-cli
+.env.vercel
