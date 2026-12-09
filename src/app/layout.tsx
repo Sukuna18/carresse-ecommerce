@@ -1,7 +1,7 @@
 import { BRAND } from "@/config/brand";
 import type { Metadata, Viewport } from "next";
 import { SITE_URL } from "@/lib/site";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/common/components/ui/sonner";
 import NextTopLoader from "nextjs-toploader";
@@ -12,16 +12,19 @@ import PullToRefresh from "@/common/components/layout/PullToRefresh";
 import { startupImages } from "@/lib/splash";
 
 // Titres : serif élégante, dans l'esprit du logo CARESSE.
-const display = Cormorant_Garamond({
-  subsets: ["latin"],
+// Polices dans le projet (plus téléchargées chez Google au build : une panne réseau bloquait la mise en ligne).
+const display = localFont({
+  src: "./fonts/cormorant-latin.woff2",
   variable: "--font-display",
-  weight: ["500", "600", "700"],
+  weight: "500 700",
+  display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-body",
-  weight: ["300", "400", "500", "600", "700"],
+  weight: "300 700",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
