@@ -24,6 +24,7 @@ import { deliveryChargedOnline, deliveryOptions } from "@/lib/delivery";
 import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
 import { useCurrency, usePrice } from "@/store/useCurrencyStore";
 import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
+import { useSampleName } from "@/lib/sample-name";
 
 /**
  * Après la fenêtre de paiement par carte : la page était bloquée (pas de défilement)
@@ -34,6 +35,8 @@ function scrollTopAfterSheet() {
 }
 
 export default function CheckoutContent() {
+  // Exemple de prénom / nom dans les champs vides, tiré au hasard.
+  const sample = useSampleName();
   const items = useCartStore((s) => s.items);
   const cartHydrated = useCartStore((s) => s.hydrated);
   const subtotal = useCartStore((s) => s.subtotal());
@@ -388,17 +391,17 @@ export default function CheckoutContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Prénom *</label>
-                  <input className={inputCls} value={form.prenom} onChange={(e) => update("prenom", e.target.value)} placeholder="Aissatou" />
+                  <input className={inputCls} value={form.prenom} onChange={(e) => update("prenom", e.target.value)} placeholder={sample.prenom} />
                 </div>
                 <div>
                   <label className={labelCls}>Nom</label>
-                  <input className={inputCls} value={form.nom} onChange={(e) => update("nom", e.target.value)} placeholder="Diallo" />
+                  <input className={inputCls} value={form.nom} onChange={(e) => update("nom", e.target.value)} placeholder={sample.nom} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Email</label>
-                  <input className={inputCls} type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="aissatou@email.com" />
+                  <input className={inputCls} type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder={sample.email} />
                 </div>
                 <div>
                   <label className={labelCls}>Téléphone *</label>

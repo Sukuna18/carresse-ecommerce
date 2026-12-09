@@ -5,12 +5,15 @@ import customerAxios from "@/lib/axios/customerAxios";
 import { useCustomerStore, type Customer } from "@/store/useCustomerStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { toastMessage } from "@/utils/helper";
+import { useSampleName } from "@/lib/sample-name";
 
 const inputCls =
   "w-full rounded-md border border-stone-300 px-3.5 py-2.5 text-sm text-shop-ink focus:border-shop-accent focus:outline-none focus:ring-1 focus:ring-shop-accent transition-colors";
 const labelCls = "mb-1 block text-[0.72rem] font-semibold text-stone-600";
 
 export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => void }) {
+  // Exemple de prénom / nom dans les champs vides, tiré au hasard.
+  const sample = useSampleName();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [loading, setLoading] = useState(false);
   const setAuth = useCustomerStore((s) => s.setAuth);
@@ -106,11 +109,11 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Prénom *</label>
-              <input className={inputCls} value={reg.prenom} onChange={(e) => setReg((s) => ({ ...s, prenom: e.target.value }))} placeholder="Aissatou" />
+              <input className={inputCls} value={reg.prenom} onChange={(e) => setReg((s) => ({ ...s, prenom: e.target.value }))} placeholder={sample.prenom} />
             </div>
             <div>
               <label className={labelCls}>Nom *</label>
-              <input className={inputCls} value={reg.nom} onChange={(e) => setReg((s) => ({ ...s, nom: e.target.value }))} placeholder="Diallo" />
+              <input className={inputCls} value={reg.nom} onChange={(e) => setReg((s) => ({ ...s, nom: e.target.value }))} placeholder={sample.nom} />
             </div>
           </div>
           <div>
