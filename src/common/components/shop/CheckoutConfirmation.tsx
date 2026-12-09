@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
+import { orderLabel } from "@/lib/order-label";
 
 export default function CheckoutConfirmation({
   orderRef,
+  orderNumber,
   orderToken,
   prenom,
   payment,
   manualLabel = "mobile money",
 }: {
   orderRef: string | null;
+  /** Numéro lisible (#27), affiché à la place de la référence. */
+  orderNumber?: number | null;
   /** Jeton du lien de suivi signé. */
   orderToken?: string | null;
   prenom: string;
@@ -32,7 +36,7 @@ export default function CheckoutConfirmation({
         Merci {prenom} !
       </h1>
       <p className="mt-2 text-sm text-stone-600">
-        La commande {orderRef ? <strong className="font-mono text-shop-ink">{orderRef}</strong> : null} a bien été enregistrée.
+        La commande {orderRef ? <strong className="font-mono text-shop-ink">{orderLabel({ reference: orderRef, number: orderNumber })}</strong> : null} a bien été enregistrée.
       </p>
 
       {payment === "manual-pending" ? (

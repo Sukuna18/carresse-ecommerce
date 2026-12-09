@@ -6,6 +6,7 @@ import { Btn, Panel, Section, TextArea } from "@/common/components/admin/kit";
 import { cn } from "@/lib/utils";
 import { alertWhatsAppText, isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS, ORDER_ALERTS, type OrderAlert } from "@/lib/delivery-alerts";
 import type { Order } from "../order-shared";
+import { orderLabel } from "@/lib/order-label";
 
 export type AlertAction = "alert-delay" | "alert-unreachable" | "alert-wrong-phone" | "alert-payment-missing" | "clear-alert";
 
@@ -99,7 +100,7 @@ export function DeliveryPanel({
       {stage && STEP_TEXT[stage] ? (
         <button
           type="button"
-          onClick={() => tell(`Bonjour ${order.prenom}, ${STEP_TEXT[stage]} (commande ${order.reference})`)}
+          onClick={() => tell(`Bonjour ${order.prenom}, ${STEP_TEXT[stage]} (commande ${orderLabel(order)})`)}
           className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#E7F8EE] text-[0.86rem] font-bold text-[#047857]"
         >
           <MessageCircle className="h-4 w-4" />
@@ -116,7 +117,7 @@ export function DeliveryPanel({
           {order.alertMessage ? <p className="mt-1 text-[0.84rem] text-[#78350F]">« {order.alertMessage} »</p> : null}
           <p className="mt-1 text-[0.76rem] text-[#92400E]">Le client voit cette alerte sur son suivi (et la reçoit par e-mail si l&apos;envoi est configuré).</p>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <Btn size="sm" onClick={() => tell(alertWhatsAppText(alert, order.reference, order.prenom, order.alertMessage))}>
+            <Btn size="sm" onClick={() => tell(alertWhatsAppText(alert, orderLabel(order), order.prenom, order.alertMessage))}>
               <MessageCircle />
               Prévenir
             </Btn>
@@ -169,7 +170,7 @@ export function DeliveryPanel({
                 if (!flagging) return;
                 onAction(ALERT_ACTION[flagging], words.trim() || undefined);
                 // Ouvert dans le geste lui-même, pour que le téléphone ne le bloque pas.
-                if (alsoWhatsApp && whatsapp) tell(alertWhatsAppText(flagging, order.reference, order.prenom, words.trim() || null));
+                if (alsoWhatsApp && whatsapp) tell(alertWhatsAppText(flagging, orderLabel(order), order.prenom, words.trim() || null));
                 setFlagging(null);
               }}
             >

@@ -39,6 +39,7 @@ import {
 } from "./order-shared";
 import { printOrderLabels } from "./print-labels";
 import { ExportOrdersButton } from "./export-button";
+import { orderLabel } from "@/lib/order-label";
 
 type Tab = "all" | "toCheck" | SimpleStatus | "archived";
 type BulkAction = "paid" | "unpaid" | "shipped" | "delivered" | "undelivered" | "archive" | "unarchive" | "cancel";
@@ -127,7 +128,7 @@ export default function AdminCommandes() {
       // Une recherche dans « Toutes » trouve aussi les archivées.
       if (!(searching && tab === "all") && !inTab(order, tab)) return false;
       if (!text || searching) return true;
-      return [order.reference, order.prenom, order.nom, order.email, order.telephone, order.ville].join(" ").toLowerCase().includes(text);
+      return [orderLabel(order), order.reference, order.prenom, order.nom, order.email, order.telephone, order.ville].join(" ").toLowerCase().includes(text);
     });
   }, [source, tab, search, searching]);
 
@@ -275,12 +276,12 @@ export default function AdminCommandes() {
                         )}
                       >
                         <span className="pt-3.5">
-                          <Checkbox checked={selected} onChange={() => toggle(order.id)} label={`Sélectionner la commande ${order.reference}`} />
+                          <Checkbox checked={selected} onChange={() => toggle(order.id)} label={`Sélectionner la commande ${orderLabel(order)}`} />
                         </span>
                         <Link href={`/admin/commandes/${order.id}`} className="flex min-w-0 flex-1 flex-col gap-1 py-3 pr-4">
                           <span className="flex items-baseline justify-between gap-3">
                             <span className="truncate font-[family-name:var(--font-display)] text-[1.02rem] font-semibold text-[#1C1917]">
-                              {order.reference}
+                              {orderLabel(order)}
                             </span>
                             <span className="shrink-0 text-[1.02rem] font-extrabold text-[#1C1917]">{money(order.total)}</span>
                           </span>

@@ -23,7 +23,9 @@ async function searchWhere(q: string): Promise<Prisma.OrderWhereInput> {
     { paymentRef: { contains: q, mode: "insensitive" } },
     { paymentProofRef: { contains: q, mode: "insensitive" } },
   ];
-  if (/^\d+$/.test(q) && q.length <= 9) or.push({ id: Number(q) });
+  // Numéro de commande : « 27 » ou « #27 ».
+  const asNumber = q.replace(/^#/, "");
+  if (/^\d+$/.test(asNumber) && asNumber.length <= 9) or.push({ number: Number(asNumber) });
   const digits = q.replace(/\D/g, "");
   if (digits.length >= 4) {
     // Chiffres seuls (9 derniers) : « 77 123 45 67 » trouve « +221771234567 » et l'inverse.

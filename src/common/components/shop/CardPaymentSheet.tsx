@@ -8,6 +8,7 @@ import myAxios from "@/lib/axios/myAxios";
 import { formatMoney } from "@/lib/money";
 import { useStorefrontSettings } from "./CurrencySwitcher";
 import { CardBrands, PoweredByStripe, StripeMark } from "./PaymentLogos";
+import { orderLabel } from "@/lib/order-label";
 
 // Un seul chargement de Stripe.js par clé publique.
 const stripeByKey = new Map<string, Promise<StripeJs | null>>();
@@ -74,12 +75,15 @@ function PayForm({ amount, returnUrl, onPaid }: { amount: number; returnUrl: str
  */
 export default function CardPaymentSheet({
   reference,
+  number,
   token,
   total,
   onPaid,
   onClose,
 }: {
   reference: string;
+  /** Numéro lisible (#27), affiché à la place de la référence. */
+  number?: number | null;
   token: string | null;
   /** Total de la commande en FCFA (affichage). */
   total: number;
@@ -134,7 +138,7 @@ export default function CardPaymentSheet({
           <StripeMark size={40} />
           <div className="min-w-0 flex-1">
             <p className="text-[0.95rem] font-bold text-shop-ink">Paiement par carte</p>
-            <p className="text-xs text-shop-muted">Commande {reference}</p>
+            <p className="text-xs text-shop-muted">Commande {orderLabel({ reference, number })}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full bg-shop-bg text-shop-ink hover:bg-shop-line">
             <X size={18} />

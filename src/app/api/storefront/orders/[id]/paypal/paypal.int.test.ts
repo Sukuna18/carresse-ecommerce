@@ -117,7 +117,8 @@ describe("paiement PayPal", () => {
     expect((await prisma.auditLog.findFirst({ where: { entiteId: first.id, action: "RECEIPT" } }))?.details).toContain("pas encore configuré");
     testState.emailConfigured = true;
     const second = await pay();
-    expect(testState.emails.map((e) => e.subject).join()).toContain(`Votre facture ${second.reference}`);
+    const { number } = await prisma.order.findUniqueOrThrow({ where: { id: second.id } });
+    expect(testState.emails.map((e) => e.subject).join()).toContain(`Votre facture #${number}`);
   });
 
   it("montant encaissé inférieur à la commande : refusée, reste à payer", async () => {

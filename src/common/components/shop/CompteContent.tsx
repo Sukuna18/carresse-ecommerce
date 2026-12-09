@@ -16,6 +16,7 @@ import PushOptIn from "./PushOptIn";
 import { forgetOrders, readRememberedOrders } from "@/lib/my-orders";
 import { trackingLabel } from "@/lib/import-lots";
 import ProductCard, { type Product } from "./ProductCard";
+import { orderLabel } from "@/lib/order-label";
 
 type Tab = "orders" | "favorites" | "infos" | "password";
 
@@ -30,6 +31,7 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
 interface Order {
   id: number;
   reference: string;
+  number?: number | null;
   status: string;
   paymentStatus?: string;
   paymentDeclaredAt?: string | null;
@@ -186,7 +188,7 @@ function OrdersTab() {
           <div key={o.id} className="rounded-md border border-[#eee] p-3">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[0.82rem] font-bold text-shop-ink">{o.reference}</p>
+                <p className="text-[0.82rem] font-bold text-shop-ink">{orderLabel(o)}</p>
                 <p className="text-[0.7rem] text-stone-500">
                   {new Date(o.createdAt).toLocaleDateString("fr-FR")} · {o.items.length} article{o.items.length > 1 ? "s" : ""}
                 </p>

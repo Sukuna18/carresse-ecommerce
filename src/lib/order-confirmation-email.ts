@@ -3,9 +3,11 @@ import { BRAND } from "@/config/brand";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { SHIPPING_LABELS } from "@/lib/shipping";
+import { orderLabel } from "@/lib/order-label";
 
 type ConfirmationOrder = {
   reference: string;
+  number?: number | null;
   prenom: string;
   email: string;
   paiement: string;
@@ -53,7 +55,7 @@ export async function sendOrderConfirmationEmail(order: ConfirmationOrder, track
 <tr><td style="background:${BRAND.colors.ink};padding:24px 28px;text-align:center;"><div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${BRAND.wordmark}${BRAND.wordmarkDot ? `<span style="color:${BRAND.colors.accent};">.</span>` : ""}</div></td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Merci ${escapeHtml(order.prenom)} !</p>
-<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#57534e;">La commande <strong>${escapeHtml(order.reference)}</strong> a bien été enregistrée (transport ${escapeHtml((SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase())}).</p>
+<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#57534e;">La commande <strong>${escapeHtml(orderLabel(order))}</strong> a bien été enregistrée (transport ${escapeHtml((SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase())}).</p>
 <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#57534e;">${intro}</p>
 ${deliveryNote ? `<p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#57534e;">💬 ${deliveryNote}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;"><tr><td style="border-radius:999px;background:${wave ? BRAND.colors.accent : BRAND.colors.ink};">
@@ -66,7 +68,7 @@ ${SHOP_WHATSAPP ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.6;colo
 
     const text = [
       `Merci ${order.prenom} !`,
-      `La commande ${order.reference} a bien été enregistrée.`,
+      `La commande ${orderLabel(order)} a bien été enregistrée.`,
       intro,
       ...(deliveryNote ? [deliveryNote] : []),
       "",
@@ -77,7 +79,7 @@ ${SHOP_WHATSAPP ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.6;colo
       `— ${SHOP_NAME}`,
     ].join("\n");
 
-    await sendEmail({ to: order.email, subject: `Votre commande ${order.reference} — ${SHOP_NAME}`, html, text });
+    await sendEmail({ to: order.email, subject: `Votre commande ${orderLabel(order)} — ${SHOP_NAME}`, html, text });
   } catch (error) {
     console.error("[order-confirmation-email]", error);
   }

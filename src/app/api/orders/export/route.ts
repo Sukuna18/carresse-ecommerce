@@ -47,11 +47,12 @@ export async function GET(req: NextRequest) {
   });
 
   const header = [
-    "Référence", "Date", "Statut", "Paiement", "Payée le", "Moyen de paiement", "Prénom", "Nom", "Téléphone", "E-mail",
+    "N°", "Référence", "Date", "Statut", "Paiement", "Payée le", "Moyen de paiement", "Prénom", "Nom", "Téléphone", "E-mail",
     "Adresse", "Quartier", "Ville", "Transport", "Poids (kg)", "Articles", "Sous-total", "Remise", "Livraison", "Frais de paiement", "Total",
     "Livraison payée (WhatsApp)", "Montant livraison", "Lot", "Alerte", "Archivée", "Source",
   ];
   const rows = orders.map((o) => [
+    o.number ?? "",
     o.reference,
     day(o.createdAt),
     ORDER_STATUS_LABELS[o.status] ?? o.status,

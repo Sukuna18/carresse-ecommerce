@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { notifyAdmins } from "@/lib/admin-alerts";
 import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
+import { orderLabel } from "@/lib/order-label";
 
 /**
  * Webhook Stripe : seule source de vérité du paiement par carte.
@@ -48,11 +49,11 @@ export async function POST(req: NextRequest) {
       });
       // Facture par e-mail (ou rappel dans l'historique tant que l'e-mail n'est pas configuré).
       after(() => sendInvoiceAfterPayment(orderId));
-      const order = await prisma.order.findUnique({ where: { id: orderId }, select: { total: true, prenom: true, ville: true } });
+      const order = await prisma.order.findUnique({ where: { id: orderId }, select: { reference: true, number: true, total: true, prenom: true, ville: true } });
       if (order) {
         after(() =>
           notifyAdmins({
-            title: "💳 Paiement par carte reçu",
+            title: `💳 Paiement par carte reçu · ${orderLabel(order)}`,
             body: `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(order.total)))} FCFA · ${order.prenom} · ${order.ville}`,
             url: `/admin/commandes/${orderId}`,
             tag: `order-${orderId}`,

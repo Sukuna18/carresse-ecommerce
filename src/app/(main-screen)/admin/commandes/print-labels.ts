@@ -4,6 +4,7 @@ import { fr } from "date-fns/locale";
 import { fullAddress, type Order } from "./order-shared";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { formatMoney } from "@/lib/money";
+import { orderLabel } from "@/lib/order-label";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -55,7 +56,7 @@ function labelHtml(order: Order) {
     <footer>
       <div class="ref">
         <div class="caption">COMMANDE</div>
-        <div class="refcode">${escapeHtml(order.reference)}</div>
+        <div class="refcode">${escapeHtml(orderLabel(order))}</div>
         <div class="date">${escapeHtml(format(new Date(order.createdAt), "d MMM yyyy", { locale: fr }))}</div>
         ${paymentBlock(order)}
       </div>

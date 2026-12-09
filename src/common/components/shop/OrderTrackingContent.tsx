@@ -16,6 +16,7 @@ import { ContentLoader } from "@/common/components/ui/content-loader";
 import OrderStatusSteps, { orderStateLabel, type TrackedLot } from "./OrderStatusSteps";
 import { isOrderAlert, ORDER_ALERT_CUSTOMER, ORDER_ALERT_ICONS } from "@/lib/delivery-alerts";
 import { shopWhatsappUrl } from "@/lib/shop-info";
+import { orderLabel } from "@/lib/order-label";
 
 /** Reçu de paiement envoyé et en cours de vérification (sauf si la boutique ne trouve pas le paiement). */
 function proofPending(order: Order) {
@@ -37,7 +38,7 @@ function OrderAlertBanner({ order }: { order: Order }) {
       {order.alertMessage ? <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-sm text-amber-950">« {order.alertMessage} »</p> : null}
       {alert !== "delay" ? (
         <a
-          href={shopWhatsappUrl(`Bonjour, au sujet de ma commande ${order.reference}`)}
+          href={shopWhatsappUrl(`Bonjour, au sujet de ma commande ${orderLabel(order)}`)}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#25D366] px-4 text-sm font-bold text-white"
@@ -59,6 +60,8 @@ interface OrderItem {
 interface Order {
   id: number;
   reference: string;
+  /** Numéro lisible (#27). */
+  number?: number | null;
   status: string;
   prenom: string;
   nom: string;
@@ -221,7 +224,7 @@ export default function OrderTrackingContent({
   // et rejoindra le compte si le client se connecte ou en crée un.
   useEffect(() => {
     if (!order || !token || order.access !== "full") return;
-    rememberOrder({ reference: order.reference, token, total: Number(order.total), createdAt: order.createdAt });
+    rememberOrder({ reference: order.reference, number: order.number, token, total: Number(order.total), createdAt: order.createdAt });
   }, [order, token]);
 
   if (isLoading || !order) return <ContentLoader />;
@@ -263,7 +266,7 @@ export default function OrderTrackingContent({
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-8">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Commande</p>
-        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-shop-ink sm:text-3xl">{order.reference}</h1>
+        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-shop-ink sm:text-3xl">{orderLabel(order)}</h1>
         <p className="mt-1 text-sm text-shop-muted">
           {orderStateLabel(order)} ·{" "}
           {new Date(order.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}

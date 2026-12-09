@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
       OR: [{ status: "CONFIRMED" }, { paymentStatus: "paid" }],
       ...(mode === "express" || mode === "fret" ? { livraison: mode } : {}),
     },
-    select: { id: true, reference: true, prenom: true, nom: true, ville: true, total: true, status: true, paymentStatus: true, livraison: true, shippingWeight: true, createdAt: true },
+    select: { id: true, reference: true, number: true, prenom: true, nom: true, ville: true, total: true, status: true, paymentStatus: true, livraison: true, shippingWeight: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json({ results: orders, total_elements: orders.length, total_pages: 1, page_number: 1, page_size: orders.length, has_next: false });

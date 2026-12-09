@@ -4,13 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { notifyAdmins } from "@/lib/admin-alerts";
 import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
 import { captureMatches, type PayPalCapture } from "@/lib/paypal";
+import { orderLabel } from "@/lib/order-label";
 
 /**
  * Commande payée (journal, alerte admin, facture par e-mail), comme pour la carte. Idempotent : la page de
  * retour et la notification PayPal peuvent toutes deux arriver ici.
  */
 export async function markPaidByPayPal(orderId: number, capture: PayPalCapture) {
-  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, reference: true, total: true, prenom: true, ville: true, paymentStatus: true } });
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, reference: true, number: true, total: true, prenom: true, ville: true, paymentStatus: true } });
   if (!order) return { error: "Commande introuvable" } as const;
   if (order.paymentStatus === "paid") return { ok: true } as const;
   if (!captureMatches(capture, { reference: order.reference, total: Number(order.total) })) {
@@ -29,7 +30,7 @@ export async function markPaidByPayPal(orderId: number, capture: PayPalCapture) 
     after(() => sendInvoiceAfterPayment(order.id));
     after(() =>
       notifyAdmins({
-        title: "💳 Paiement PayPal reçu",
+        title: `💳 Paiement PayPal reçu · ${orderLabel(order)}`,
         body: `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(order.total)))} FCFA · ${order.prenom} · ${order.ville}`,
         url: `/admin/commandes/${order.id}`,
         tag: `order-${order.id}`,

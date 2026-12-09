@@ -28,10 +28,12 @@ import {
   type Tone,
 } from "@/common/components/admin/kit";
 import { whatsappNumber } from "../commandes/order-shared";
+import { orderLabel } from "@/lib/order-label";
 
 type LotOrder = {
   id: number;
   reference: string;
+  number?: number | null;
   prenom: string;
   nom: string;
   telephone?: string;
@@ -82,10 +84,10 @@ function notifyMessage(lot: Lot, order: LotOrder) {
   const hello = `Bonjour ${order.prenom} 👋`;
   const body =
     lot.status === "ordered"
-      ? `Votre commande ${order.reference} a bien été commandée chez notre fournisseur. Nous vous prévenons dès son expédition.`
+      ? `Votre commande ${orderLabel(order)} a bien été commandée chez notre fournisseur. Nous vous prévenons dès son expédition.`
       : lot.status === "in_transit"
-        ? `Bonne nouvelle : votre commande ${order.reference} a été expédiée (transport ${lot.mode === "fret" ? "fret" : "express"}).${lot.eta ? ` Arrivée prévue vers le ${d(lot.eta)}.` : ""}`
-        : `Votre commande ${order.reference} est arrivée à Dakar ! Nous vous contactons très vite pour la livraison.`;
+        ? `Bonne nouvelle : votre commande ${orderLabel(order)} a été expédiée (transport ${lot.mode === "fret" ? "fret" : "express"}).${lot.eta ? ` Arrivée prévue vers le ${d(lot.eta)}.` : ""}`
+        : `Votre commande ${orderLabel(order)} est arrivée à Dakar ! Nous vous contactons très vite pour la livraison.`;
   return [hello, body, `Suivre votre commande : ${track}`].join("\n\n");
 }
 
@@ -418,13 +420,13 @@ function LotPanel({ lot, onClose, onChange }: { lot: Lot; onClose: () => void; o
                       {order.prenom} {order.nom}
                     </span>
                     <span className="block truncate text-[0.76rem] text-[#78716C]">
-                      <span className="font-mono">{order.reference}</span> · {order.ville}
+                      <span className="font-mono">{orderLabel(order)}</span> · {order.ville}
                       {Number(order.shippingWeight) > 0 ? ` · ${formatWeight(order.shippingWeight)}` : ""}
                     </span>
                   </Link>
                   <button
                     type="button"
-                    aria-label={`Retirer ${order.reference} du lot`}
+                    aria-label={`Retirer ${orderLabel(order)} du lot`}
                     disabled={saving}
                     onClick={() => patch({ removeOrderIds: [order.id] }, "Commande retirée du lot")}
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#A8A29E] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
@@ -554,13 +556,13 @@ function AddOrdersPanel({ lot, onBack, onClose, onAdded }: { lot: Lot; onBack: (
               {orders.map((order) => (
                 <li key={order.id} className="border-t border-[#F1ECE8] first:border-t-0">
                   <label className="flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2">
-                    <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} label={`Sélectionner ${order.reference}`} />
+                    <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} label={`Sélectionner ${orderLabel(order)}`} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[0.88rem] font-bold">
                         {order.prenom} {order.nom}
                       </span>
                       <span className="block truncate text-[0.76rem] text-[#78716C]">
-                        <span className="font-mono">{order.reference}</span> · {order.ville} · {d(order.createdAt)}
+                        <span className="font-mono">{orderLabel(order)}</span> · {order.ville} · {d(order.createdAt)}
                         {allModes ? ` · ${order.livraison === "fret" ? "Fret" : "Express"}` : ""}
                       </span>
                     </span>
@@ -610,7 +612,7 @@ function NotifyPanel({ lot, onBack, onClose }: { lot: Lot; onBack: () => void; o
                   <span className="block truncate text-[0.88rem] font-bold">
                     {order.prenom} {order.nom}
                   </span>
-                  <span className="block truncate font-mono text-[0.76rem] text-[#78716C]">{order.reference}</span>
+                  <span className="block truncate font-mono text-[0.76rem] text-[#78716C]">{orderLabel(order)}</span>
                 </span>
                 {phone ? (
                   <a

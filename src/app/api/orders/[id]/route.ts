@@ -53,8 +53,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     ...(samePhone.length ? [{ id: { in: samePhone } }] : []),
   ];
   const siblings = sameCustomer.length
-    ? await prisma.order.findMany({ where: { OR: sameCustomer }, select: { id: true, reference: true } })
-    : [{ id: order.id, reference: order.reference }];
+    ? await prisma.order.findMany({ where: { OR: sameCustomer }, select: { id: true, reference: true, number: true } })
+    : [{ id: order.id, reference: order.reference, number: order.number }];
   const [events, incidents] = await Promise.all([
     getOrderEvents(order),
     // Incidents : signalée « injoignable » ou « numéro incorrect », sur toutes ses commandes.
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       take: 50,
     }),
   ]);
-  const refs = new Map(siblings.map((o) => [o.id, o.reference]));
+  const refs = new Map(siblings.map((o) => [o.id, o]));
 
   return NextResponse.json({
     ...order,
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       id: log.id,
       message: log.details ?? log.action,
       createdAt: log.createdAt,
-      order: { id: log.entiteId, reference: refs.get(log.entiteId ?? 0) ?? "" },
+      order: { id: log.entiteId, reference: refs.get(log.entiteId ?? 0)?.reference ?? "", number: refs.get(log.entiteId ?? 0)?.number ?? null },
     })),
     // Lien signé vers la facture, à partager au client (WhatsApp / e-mail).
     invoicePath: order.paymentStatus === "paid" ? invoicePath(order.id) : null,

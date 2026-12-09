@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     where: { customerId: auth.customerId },
     orderBy: { createdAt: "desc" },
     select: {
-      id: true, reference: true, status: true, total: true, createdAt: true,
+      id: true, reference: true, number: true, status: true, total: true, createdAt: true,
       livraison: true, paiement: true, paymentStatus: true, paymentDeclaredAt: true,
       lot: { select: { status: true } },
       items: { select: { id: true, productName: true, productImage: true, price: true, quantity: true } },

@@ -10,6 +10,7 @@ export function withTrackPaths<T extends { orders: { id: number; reference: stri
 const LOT_ORDER_SELECT = {
   id: true,
   reference: true,
+  number: true,
   prenom: true,
   nom: true,
   telephone: true,

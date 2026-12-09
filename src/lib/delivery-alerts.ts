@@ -49,6 +49,7 @@ export const ORDER_ALERT_CUSTOMER: Record<OrderAlert, { title: string; text: str
 export const INCIDENT_ALERTS: OrderAlert[] = ["unreachable", "wrong_phone"];
 
 /** Message WhatsApp prêt à envoyer au client pour une alerte. */
+/** `reference` : le numéro lisible de la commande (« #27 », voir orderLabel). */
 export function alertWhatsAppText(alert: OrderAlert, reference: string, prenom: string, message?: string | null) {
   const hello = `Bonjour ${prenom}`.trim();
   const extra = message?.trim() ? `\n${message.trim()}` : "";

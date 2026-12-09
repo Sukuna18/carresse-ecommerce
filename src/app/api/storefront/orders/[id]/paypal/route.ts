@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (reference.length < 8 || reference.length > 64) return notFound();
   const order = await prisma.order.findUnique({
     where: { reference },
-    select: { id: true, reference: true, customerId: true, total: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentDeclaredAt: true, paymentRef: true },
+    select: { id: true, reference: true, number: true, customerId: true, total: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentDeclaredAt: true, paymentRef: true },
   });
   if (!order || !(await canAccessOrder(req, order))) return notFound();
   if (order.status === "CANCELLED") return NextResponse.json({ message: "Cette commande a été annulée." }, { status: 409 });
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const token = encodeURIComponent(orderToken(order.id));
   try {
     const checkout = await createPayPalCheckout(
-      { reference: order.reference, total: totals.total },
+      { reference: order.reference, number: order.number, total: totals.total },
       `${site}/paypal/retour?ref=${ref}&t=${token}`,
       `${site}/commande/${ref}?t=${token}&paypal=annule`,
     );

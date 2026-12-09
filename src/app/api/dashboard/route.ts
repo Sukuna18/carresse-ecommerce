@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       take: 6,
-      select: { id: true, reference: true, prenom: true, nom: true, status: true, total: true, createdAt: true },
+      select: { id: true, reference: true, number: true, prenom: true, nom: true, status: true, total: true, createdAt: true },
     }),
     prisma.product.count({ where: { disabled: false, isPreorder: false, stock: { lte: 0 } } }),
     prisma.review.count({ where: { approved: false } }),

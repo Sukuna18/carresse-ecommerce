@@ -28,6 +28,7 @@ import LivreurPanel from "./LivreurPanel";
 import LotsTab from "./LotsTab";
 import { BRAND } from "@/config/brand";
 import type { Livreur, LogisticsData, Order, Shipment } from "./types";
+import { orderLabel } from "@/lib/order-label";
 
 type Tab = "lots" | "preparation" | "expeditions" | "livreurs";
 
@@ -48,7 +49,7 @@ const shipmentLabel = (status: string) => SHIPMENT_STATUS.find((s) => s.value ==
 
 function matches(order: Order, query: string) {
   if (!query) return true;
-  return [order.reference, order.prenom, order.nom, order.telephone, order.ville, order.adresse]
+  return [orderLabel(order), order.reference, order.prenom, order.nom, order.telephone, order.ville, order.adresse]
     .join(" ")
     .toLowerCase()
     .includes(query);
@@ -178,7 +179,7 @@ function PreparationTab({ orders, livreurs, onDone }: { orders: Order[]; livreur
                     <span className="shrink-0 text-[0.92rem] font-bold">{money(order.total)}</span>
                   </span>
                   <span className="mt-0.5 block truncate text-[0.82rem] text-[#57534E]">
-                    {order.reference} · {order.ville}
+                    {orderLabel(order)} · {order.ville}
                     {order.quartier ? `, ${order.quartier}` : ""} · {units} article{units > 1 ? "s" : ""}
                   </span>
                   <span className="mt-1.5 flex flex-wrap gap-1.5">
@@ -297,7 +298,7 @@ function ExpeditionsTab({ shipments, livreurs, onDone }: { shipments: Shipment[]
                     </span>
                   </span>
                   <span className="mt-1 block truncate text-[0.82rem] text-[#57534E]">
-                    {[s.order.reference, s.trackingNumber, s.order.ville].filter(Boolean).join(" · ")}
+                    {[orderLabel(s.order), s.trackingNumber, s.order.ville].filter(Boolean).join(" · ")}
                   </span>
                 </Link>
                 <a

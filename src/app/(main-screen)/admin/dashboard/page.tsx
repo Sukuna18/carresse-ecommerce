@@ -7,6 +7,7 @@ import { PackagePlus, TicketPercent } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useFetchOne } from "@/hooks/useApi";
 import { AdminPage, Badge, BtnLink, Card, List, ListRow, Loading, money, dateTime, type Tone } from "@/common/components/admin/kit";
+import { orderLabel } from "@/lib/order-label";
 
 type Dashboard = {
   kpis: {
@@ -23,7 +24,7 @@ type Dashboard = {
   };
   dailyData: { date: string; revenue: number; orders: number }[];
   topProducts: { name: string; revenue: number; qty: number }[];
-  recentOrders: { id: number; reference: string; prenom: string; nom: string; status: string; total: number; createdAt: string }[];
+  recentOrders: { id: number; reference: string; number?: number | null; prenom: string; nom: string; status: string; total: number; createdAt: string }[];
 };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -161,7 +162,7 @@ export default function AdminHome() {
                           href={`/admin/commandes/${order.id}`}
                           title={`${order.prenom} ${order.nom}`}
                           badge={<Badge tone={status.tone}>{status.label}</Badge>}
-                          meta={`${order.reference} · ${dateTime(order.createdAt)}`}
+                          meta={`${orderLabel(order)} · ${dateTime(order.createdAt)}`}
                           trailing={money(order.total)}
                         />
                       );

@@ -25,6 +25,7 @@ import {
   money,
 } from "@/common/components/admin/kit";
 import { STATUS_LABELS, STATUS_TONES, paymentBadge, type OrderStatus } from "../commandes/order-shared";
+import { orderLabel } from "@/lib/order-label";
 
 type Segment = "vip" | "new" | "lapsed" | "prospect" | "abandoned";
 type Filter = "all" | Segment;
@@ -48,6 +49,7 @@ type Client = {
   recentOrders: {
     id: number;
     reference: string;
+    number?: number | null;
     total: number;
     status: OrderStatus;
     paymentStatus: string;
@@ -328,7 +330,7 @@ export default function AdminClients() {
                             <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[0.78rem] text-[#78716C]">
                               <Badge tone={STATUS_TONES[order.status]}>{STATUS_LABELS[order.status]}</Badge>
                               {pay ? <Badge tone={pay.tone}>{pay.label}</Badge> : null}
-                              <span className="font-mono">{order.reference}</span>
+                              <span className="font-mono">{orderLabel(order)}</span>
                             </span>
                           </span>
                           <span className="text-[0.9rem] font-bold text-[#1C1917]">{money(order.total)}</span>

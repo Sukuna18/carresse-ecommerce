@@ -17,7 +17,7 @@ async function order(extra: Record<string, unknown> = {}) {
   await setShopSettings();
   const product = await createProduct({ price: 10000 });
   const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], extra)));
-  return (await readJson<{ order: { id: number; reference: string }; accessToken: string }>(res));
+  return (await readJson<{ order: { id: number; reference: string; number: number }; accessToken: string }>(res));
 }
 
 describe("liste admin des commandes", () => {
@@ -270,9 +270,11 @@ describe("export CSV", () => {
     let csv = await res.text();
     if (csv.charCodeAt(0) !== 0xfeff) csv = `\uFEFF${csv}`;
     const lines = csv.slice(1).split("\r\n");
-    expect(lines[0].split(";")[0]).toBe("Référence");
+    expect(lines[0].split(";").slice(0, 2)).toEqual(["N°", "Référence"]);
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain(a.reference);
+    const aNumber = (await prisma.order.findUniqueOrThrow({ where: { id: a.id } })).number;
+    expect(lines[1].split(";")[0]).toBe(String(aNumber));
     expect(lines[1]).toContain("'=HYPERLINK(1)");
 
     res = await exportOrders(request("/api/orders/export?archived=1"));
@@ -282,5 +284,28 @@ describe("export CSV", () => {
 
   it("refusé sans session admin", async () => {
     expect((await exportOrders(request("/api/orders/export"))).status).toBe(401);
+  });
+});
+
+describe("numéro de commande (#1, #2…)", () => {
+  it("numéros qui se suivent, renvoyés à la commande et dans l'e-mail de confirmation", async () => {
+    testState.emailConfigured = true;
+    const first = (await order()).order;
+    const second = (await order()).order;
+    expect(first.number).toBeGreaterThan(0);
+    expect(second.number).toBe(first.number + 1);
+    await flushAfter();
+    expect(testState.emails.some((e) => e.subject.includes(`#${second.number}`) && e.text?.includes(`#${second.number}`))).toBe(true);
+    expect(testState.emails.some((e) => e.subject.includes(second.reference))).toBe(false);
+  });
+
+  it("la recherche « 27 » ou « #27 » trouve la commande par son numéro", async () => {
+    const target = (await order()).order;
+    await order();
+    await loginAsAdmin();
+    for (const q of [String(target.number), `%23${target.number}`]) {
+      const found = await readJson<Listed>(await listOrders(request(`/api/orders?q=${q}`)));
+      expect(found.results.map((o) => o.id)).toContain(target.id);
+    }
   });
 });

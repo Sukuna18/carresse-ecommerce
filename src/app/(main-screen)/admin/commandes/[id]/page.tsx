@@ -74,6 +74,7 @@ import { printOrderLabels } from "../print-labels";
 import { DeliveryPanel, type AlertAction } from "./delivery-panel";
 import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import { LOT_STATUS_LABELS, type LotStatus } from "@/lib/import-lots";
+import { orderLabel } from "@/lib/order-label";
 
 type CustomerDraft = Pick<Order, "prenom" | "nom" | "telephone" | "email" | "adresse" | "quartier" | "ville" | "notes">;
 type Action = "paid" | "unpaid" | "shipped" | "delivered" | "undelivered" | "cancel" | "restore" | "archive" | "unarchive" | AlertAction;
@@ -235,7 +236,7 @@ export default function AdminCommandeDetail() {
   const run = (action: Action, message?: string) => patchOrder({ action, message });
   const deliveryMessage = [
     `Bonjour ${order.prenom} 👋`,
-    `Pour votre commande ${order.reference} (livraison ${(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()}), voici les frais de livraison : … FCFA.`,
+    `Pour votre commande ${orderLabel(order)} (livraison ${(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()}), voici les frais de livraison : … FCFA.`,
     "Vous pouvez les régler par Wave ou Orange Money. Merci !",
   ].join("\n\n");
   const paid = order.paymentStatus === "paid";
@@ -263,7 +264,7 @@ export default function AdminCommandeDetail() {
       return;
     }
     setMenuOpen(false);
-    const subject = `Votre facture ${order!.reference}`;
+    const subject = `Votre facture ${orderLabel(order!)}`;
     window.location.href = `mailto:${encodeURIComponent(order!.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildReceipt(order!, money, invoiceUrl, trackUrl))}`;
     addComment({ message: "Facture envoyée au client par e-mail", kind: "receipt" });
   }
@@ -281,7 +282,7 @@ export default function AdminCommandeDetail() {
     const text = buildReceipt(order!, money, invoiceUrl, trackUrl);
     setMenuOpen(false);
     try {
-      if (navigator.share) await navigator.share({ title: `Commande ${order!.reference}`, text });
+      if (navigator.share) await navigator.share({ title: `Commande ${orderLabel(order!)}`, text });
       else {
         await navigator.clipboard.writeText(text);
         toastMessage("Récapitulatif copié", "success");
@@ -352,7 +353,7 @@ export default function AdminCommandeDetail() {
 
   return (
     <AdminPage
-      title={order.reference}
+      title={orderLabel(order)}
       subtitle={`${format(new Date(order.createdAt), "d MMM yyyy 'à' HH:mm", { locale: fr })} · ${order.source === "admin" ? "Saisie admin" : "Boutique en ligne"}`}
       back="/admin/commandes"
       actions={
@@ -872,7 +873,7 @@ export default function AdminCommandeDetail() {
                         onClick={() => setShowIncidents(false)}
                         className="font-semibold text-[#1C1917] underline underline-offset-2"
                       >
-                        Commande {incident.order.reference}
+                        Commande {orderLabel(incident.order)}
                       </Link>
                     )}
                   </p>
@@ -912,12 +913,12 @@ export default function AdminCommandeDetail() {
       >
         {confirm === "cancel" ? (
           <p className="text-[0.95rem] text-[#57534E]">
-            La commande {order.reference} de {order.prenom} {order.nom} passera en « Annulée » (son code promo est libéré).
+            La commande {orderLabel(order)} de {order.prenom} {order.nom} passera en « Annulée » (son code promo est libéré).
             {paid ? " Elle est payée : pense à rembourser le client." : ""} Tu pourras la rétablir ensuite.
           </p>
         ) : confirm === "delete" ? (
           <p className="text-[0.95rem] text-[#57534E]">
-            La commande {order.reference} sera supprimée définitivement, avec ses articles. Cette action est irréversible.
+            La commande {orderLabel(order)} sera supprimée définitivement, avec ses articles. Cette action est irréversible.
           </p>
         ) : (
           <div className="flex flex-col gap-1">
@@ -1044,7 +1045,7 @@ export default function AdminCommandeDetail() {
       >
         <div className="flex flex-col gap-3">
           <p className="text-[0.9rem] text-[#57534E]">
-            Livraison {(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()} de la commande {order.reference}, réglée avec le client sur WhatsApp.
+            Livraison {(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()} de la commande {orderLabel(order)}, réglée avec le client sur WhatsApp.
           </p>
           <Field label="Montant payé (FCFA, facultatif)">
             <TextInput inputMode="numeric" value={deliveryAmount} onChange={(e) => setDeliveryAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder="Ex. 8000" />

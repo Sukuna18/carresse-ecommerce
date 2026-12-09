@@ -8,6 +8,7 @@ import { PAYMENT_LABELS } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { broadcastPush } from "@/lib/web-push";
 import { emailConfigured, sendEmail } from "@/lib/email";
+import { orderLabel } from "@/lib/order-label";
 
 type AdminAlert = {
   /** Court, icône d'abord (lisible d'un coup d'œil) : « 🛍️ Nouvelle commande ». */
@@ -60,9 +61,9 @@ export async function notifyAdmins(alert: AdminAlert) {
 }
 
 /** 🛍️ Nouvelle commande. */
-export function alertNewOrder(order: { id: number; reference: string; total: unknown; prenom: string; ville: string }) {
+export function alertNewOrder(order: { id: number; reference: string; number?: number | null; total: unknown; prenom: string; ville: string }) {
   return notifyAdmins({
-    title: "🛍️ Nouvelle commande",
+    title: `🛍️ Nouvelle commande ${orderLabel(order)}`,
     body: `${fcfa(order.total)} · ${order.prenom} · ${order.ville}`,
     url: `/admin/commandes/${order.id}`,
     tag: `order-${order.id}`,
@@ -70,10 +71,10 @@ export function alertNewOrder(order: { id: number; reference: string; total: unk
 }
 
 /** 🧾 Le client a envoyé le reçu (Wave, Orange Money) : à vérifier, puis marquer payée. */
-export function alertPaymentProof(order: { id: number; reference: string; total: unknown; prenom: string; paiement: string }) {
+export function alertPaymentProof(order: { id: number; reference: string; number?: number | null; total: unknown; prenom: string; paiement: string }) {
   const label = PAYMENT_LABELS[order.paiement] ?? order.paiement;
   return notifyAdmins({
-    title: `🧾 Preuve de paiement ${label}`,
+    title: `🧾 Preuve de paiement ${label} · ${orderLabel(order)}`,
     body: `${fcfa(order.total)} · ${order.prenom} · à vérifier dans ${label}`,
     url: `/admin/commandes/${order.id}`,
     tag: `order-${order.id}`,

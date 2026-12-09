@@ -5,6 +5,7 @@ import { verifyOrderToken } from "@/lib/invoice-link";
 import { getShopSettings } from "@/lib/shop-settings";
 import { STRIPE_CURRENCY, stripe, stripeAmount } from "@/lib/stripe";
 import { switchPaymentMethod, totalsFor } from "@/lib/payment-switch";
+import { orderLabel } from "@/lib/order-label";
 
 const REUSABLE = new Set(["requires_payment_method", "requires_confirmation", "requires_action"]);
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const order = await prisma.order.findUnique({
     where: { reference },
-    select: { id: true, reference: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true, paymentFee: true, paymentDeclaredAt: true },
+    select: { id: true, reference: true, number: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true, paymentFee: true, paymentDeclaredAt: true },
   });
   if (!order) return notFound();
   const customer = await getCustomer(req);
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       amount,
       currency: STRIPE_CURRENCY,
       automatic_payment_methods: { enabled: true },
-      description: `Commande ${order.reference}`,
+      description: `Commande ${orderLabel(order)}`,
       receipt_email: order.email || undefined,
       metadata: { orderId: String(order.id), reference: order.reference },
     });

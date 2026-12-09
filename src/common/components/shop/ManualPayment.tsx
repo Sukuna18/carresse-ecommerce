@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Check, Copy } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import { MANUAL_THEME, PAYMENT_LABELS, manualPaymentInfo, type ManualMethod, type PaymentSettings } from "@/lib/payments";
+import { orderLabel } from "@/lib/order-label";
 
 /**
  * Paiement mobile money « manuel » (Wave, Orange Money) :
@@ -32,6 +33,8 @@ const RESUME_TTL = 45 * 60 * 1000;
 export type ManualPending = {
   method: ManualMethod;
   reference: string;
+  /** Numéro lisible (#27). */
+  number?: number | null;
   token: string | null;
   total: number;
   prenom: string;
@@ -257,6 +260,7 @@ export default function ManualPayment({
   settings,
   amount,
   reference,
+  number,
   token,
   opened,
   onOpened,
@@ -267,6 +271,8 @@ export default function ManualPayment({
   settings: PaymentSettings;
   amount: number;
   reference: string;
+  /** Numéro lisible (#27), affiché à la place de la référence. */
+  number?: number | null;
   token: string | null;
   /** App de paiement déjà ouverte (conservé même après un rechargement). */
   opened: boolean;
@@ -308,7 +314,7 @@ export default function ManualPayment({
             <MethodLogo method={method} />
           </div>
           <p className="text-[2.1rem] font-extrabold leading-none tabular-nums text-white">{formatMoney(amount)}</p>
-          <p className="mt-1.5 text-[0.8rem] font-semibold text-white/85">Commande {reference}</p>
+          <p className="mt-1.5 text-[0.8rem] font-semibold text-white/85">Commande {orderLabel({ reference, number })}</p>
         </div>
 
         <div className="flex flex-col gap-3 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5">

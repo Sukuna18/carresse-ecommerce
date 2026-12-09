@@ -222,6 +222,11 @@ model PromoUse {
 model Order {
   id             Int          @id @default(autoincrement())
   reference      String       @unique
+  /// Numéro de commande lisible (#1, #2…), comme nadirbeauty : affiché partout (admin, e-mails,
+  /// factures, WhatsApp). La référence reste pour les liens et les liens signés.
+  /// Sans @unique : `db push` refuserait de l'ajouter sur une base qui a déjà des commandes ;
+  /// la séquence garantit déjà des numéros tous différents.
+  number         Int          @default(autoincrement())
   status         OrderStatus  @default(PENDING)
   customerId     Int?
   prenom         String
@@ -278,6 +283,7 @@ model Order {
 
   @@index([lotId])
   @@index([archivedAt])
+  @@index([number])
   items     OrderItem[]
   shipment  Shipment?
   customer  Customer?    @relation(fields: [customerId], references: [id])
@@ -369,6 +375,9 @@ model AuditLog {
 /// Réglages de la boutique (une seule ligne, id = 1), modifiables dans l'admin.
 model ShopSettings {
   id              Int      @id @default(1)
+  /// Numéros de commande remis dans l'ordre des dates une fois, à l'ajout de la colonne
+  /// (voir src/lib/order-numbers.ts). Vide tant que ce n'est pas fait.
+  orderNumbersAt  DateTime?
   /// Transport import (module importLogistics), en FCFA par kilo.
   expressPerKg    Int      @default(11000)
   fretPerKg       Int      @default(8000)

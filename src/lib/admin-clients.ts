@@ -4,6 +4,7 @@ import { emailKey, phoneKey } from "@/lib/customers";
 type ClientOrder = {
   id: number;
   reference: string;
+  number: number;
   customerId: number | null;
   total: unknown;
   status: string;
@@ -49,6 +50,7 @@ export async function loadClientRows(now = new Date()) {
       select: {
         id: true,
         reference: true,
+        number: true,
         customerId: true,
         total: true,
         status: true,
@@ -189,6 +191,7 @@ export async function loadClientRows(now = new Date()) {
       recentOrders: row.orders.slice(0, 10).map((order) => ({
         id: order.id,
         reference: order.reference,
+        number: order.number,
         total: Number(order.total),
         status: order.status,
         paymentStatus: order.paymentStatus,

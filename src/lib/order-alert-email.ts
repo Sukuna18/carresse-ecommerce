@@ -5,6 +5,7 @@ import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { trackingPath } from "@/lib/invoice-link";
 import { absoluteUrl } from "@/lib/site";
 import { ORDER_ALERT_CUSTOMER, ORDER_ALERT_LABELS, type OrderAlert } from "@/lib/delivery-alerts";
+import { orderLabel } from "@/lib/order-label";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -26,7 +27,7 @@ export async function sendOrderAlertEmail(orderId: number, alert: OrderAlert) {
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, reference: true, prenom: true, email: true, total: true, alertMessage: true },
+      select: { id: true, reference: true, number: true, prenom: true, email: true, total: true, alertMessage: true },
     });
     if (!order?.email) return { ok: false, error: "no-email" };
     if (!emailConfigured()) {
@@ -57,7 +58,7 @@ export async function sendOrderAlertEmail(orderId: number, alert: OrderAlert) {
 <tr><td style="background:${BRAND.colors.ink};padding:24px 28px;text-align:center;"><div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${escapeHtml(BRAND.wordmark)}${BRAND.wordmarkDot ? `<span style="color:${BRAND.colors.accent};">.</span>` : ""}</div></td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Bonjour ${escapeHtml(order.prenom)},</p>
-<p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#92400e;">${escapeHtml(content.title)} (commande ${escapeHtml(order.reference)})</p>
+<p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#92400e;">${escapeHtml(content.title)} (commande ${escapeHtml(orderLabel(order))})</p>
 ${lines.map((line) => `<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#57534e;">${escapeHtml(line)}</p>`).join("")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px auto;"><tr><td style="border-radius:999px;background:#111111;">
 <a href="${escapeHtml(trackUrl)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:800;color:#ffffff;text-decoration:none;">Voir ma commande</a>
@@ -65,8 +66,8 @@ ${lines.map((line) => `<p style="margin:0 0 10px;font-size:14px;line-height:1.6;
 ${SHOP_WHATSAPP ? `<p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#57534e;">Une question ? Écrivez-nous sur WhatsApp au ${escapeHtml(SHOP_WHATSAPP)}.</p>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
 
-    const text = [`Bonjour ${order.prenom},`, `${content.title} (commande ${order.reference})`, ...lines, "", `Voir ma commande : ${trackUrl}`, `— ${SHOP_NAME}`].join("\n");
-    const result = await sendEmail({ to: order.email, subject: SUBJECTS[alert](order.reference), html, text });
+    const text = [`Bonjour ${order.prenom},`, `${content.title} (commande ${orderLabel(order)})`, ...lines, "", `Voir ma commande : ${trackUrl}`, `— ${SHOP_NAME}`].join("\n");
+    const result = await sendEmail({ to: order.email, subject: SUBJECTS[alert](orderLabel(order)), html, text });
     await prisma.auditLog.create({
       data: {
         action: "ALERT_EMAIL",

@@ -10,6 +10,7 @@ import { useStorefrontSettings } from "@/common/components/shop/CurrencySwitcher
 import { deliveryChargedOnline, deliveryOptions } from "@/lib/delivery";
 import { PAYMENT_LABELS, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor } from "@/lib/payment-fees";
+import { orderLabel } from "@/lib/order-label";
 import {
   AdminPage,
   Btn,
@@ -192,13 +193,13 @@ export default function NouvelleCommande() {
   const ready =
     customer.prenom.trim() && customer.telephone.trim() && customer.adresse.trim() && customer.ville.trim() && lines.length > 0 && livraison && paiement;
 
-  const { mutate: create, isPending: saving } = useMutationApi<{ order: { id: number; reference: string } }, Record<string, unknown>>(
+  const { mutate: create, isPending: saving } = useMutationApi<{ order: { id: number; reference: string; number?: number | null } }, Record<string, unknown>>(
     "/orders/new",
     "POST",
     {
       onSuccess: (result) => {
         for (const key of ["admin-orders", "admin-dashboard", "logistics"]) queryClient.invalidateQueries({ queryKey: [key] });
-        toastMessage(`Commande ${result.order.reference} créée`, "success");
+        toastMessage(`Commande ${orderLabel(result.order)} créée`, "success");
         router.push(`/admin/commandes/${result.order.id}`);
       },
       onError: (error) => {

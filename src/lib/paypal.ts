@@ -8,6 +8,7 @@
  */
 import { BRAND } from "@/config/brand";
 import { xofToEur } from "@/lib/paypal-rate";
+import { orderLabel } from "@/lib/order-label";
 
 export { xofToEur, XOF_PER_EUR } from "@/lib/paypal-rate";
 
@@ -62,7 +63,7 @@ type PayPalOrder = {
 
 /** Crée le paiement PayPal d'une commande ; renvoie la page où le client paie. */
 export async function createPayPalCheckout(
-  order: { reference: string; total: number },
+  order: { reference: string; number?: number | null; total: number },
   returnUrl: string,
   cancelUrl: string,
 ) {
@@ -76,7 +77,7 @@ export async function createPayPalCheckout(
         {
           reference_id: order.reference,
           custom_id: order.reference,
-          description: `Commande ${order.reference} — ${BRAND.name}`.slice(0, 127),
+          description: `Commande ${orderLabel(order)} — ${BRAND.name}`.slice(0, 127),
           amount: { currency_code: "EUR", value: eur },
         },
       ],

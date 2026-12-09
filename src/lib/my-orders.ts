@@ -10,6 +10,8 @@ const TTL = 60 * 24 * 3600 * 1000;
 
 export type RememberedOrder = {
   reference: string;
+  /** Numéro lisible (#27) ; absent des anciennes entrées. */
+  number?: number | null;
   /** Jeton du lien de suivi signé (null pour les anciennes entrées). */
   token: string | null;
   total: number;

@@ -1,5 +1,6 @@
 // Types et constantes d'affichage partagés par la liste et la fiche commande.
 import type { Tone } from "@/common/components/admin/kit";
+import { orderLabel } from "@/lib/order-label";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -22,6 +23,8 @@ export type OrderEvent = {
 export type Order = {
   id: number;
   reference: string;
+  /** Numéro lisible (#27), voir orderLabel. */
+  number?: number | null;
   status: OrderStatus;
   prenom: string;
   nom: string;
@@ -67,7 +70,7 @@ export type Order = {
   customerOrdersCount?: number;
   /** Fois où le client a été signalé injoignable / numéro incorrect, sur toutes ses commandes. */
   customerIncidents?: number;
-  customerIncidentList?: { id: number; message: string; createdAt: string; order: { id: number | null; reference: string } }[];
+  customerIncidentList?: { id: number; message: string; createdAt: string; order: { id: number | null; reference: string; number?: number | null } }[];
   lotId?: number | null;
   lot?: { id: number; name: string; mode: string; status: string; eta: string | null; departedAt: string | null; arrivedAt: string | null } | null;
   /** Lien signé vers la facture PDF (commande payée uniquement). */
@@ -148,7 +151,7 @@ export function buildReceipt(order: Order, money: (v: number | string) => string
   const paid = order.paymentStatus === "paid";
   return [
     `Bonjour ${order.prenom},`,
-    `Merci pour votre commande ${order.reference} !`,
+    `Merci pour votre commande ${orderLabel(order)} !`,
     "",
     ...lines,
     "",

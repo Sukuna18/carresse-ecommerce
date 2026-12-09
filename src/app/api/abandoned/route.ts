@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/auth";
 import { abandonedCartMessage, unpaidOrderMessage, whatsappLink } from "@/lib/customers";
 import { cartToken, trackingPath } from "@/lib/invoice-link";
 import { formatMoney } from "@/lib/money";
+import { orderLabel } from "@/lib/order-label";
 
 /** Un panier compte comme abandonné après 30 min sans commande. */
 const CART_IDLE_MS = 30 * 60 * 1000;
@@ -86,6 +87,7 @@ export async function GET(req: NextRequest) {
     return {
       id: order.id,
       reference: order.reference,
+      number: order.number,
       name: `${order.prenom} ${order.nom}`.trim(),
       phone: order.telephone,
       total: Number(order.total),
@@ -95,7 +97,7 @@ export async function GET(req: NextRequest) {
       reminderCount: order.paymentReminderCount,
       whatsappUrl: whatsappLink(
         order.telephone,
-        unpaidOrderMessage({ prenom: order.prenom, reference: order.reference, total: formatMoney(Number(order.total)), link, paiement: order.paiement }),
+        unpaidOrderMessage({ prenom: order.prenom, reference: orderLabel(order), total: formatMoney(Number(order.total)), link, paiement: order.paiement }),
       ),
     };
   });

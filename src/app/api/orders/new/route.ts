@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (body.paid) await applyOrderAction(order.id, "paid", { author: user.prenom || null });
     else if (body.email) after(() => sendOrderConfirmationEmail(order, absoluteUrl(trackingPath(order))));
 
-    return NextResponse.json({ order: { id: order.id, reference: order.reference } }, { status: 201 });
+    return NextResponse.json({ order: { id: order.id, reference: order.reference, number: order.number } }, { status: 201 });
   } catch (e) {
     if (e instanceof OrderError) return NextResponse.json({ message: e.message }, { status: e.status });
     throw e;

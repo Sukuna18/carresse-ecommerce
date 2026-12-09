@@ -8,6 +8,7 @@ import { useFetchOne } from "@/hooks/useApi";
 import myAxios from "@/lib/axios/myAxios";
 import { toastMessage } from "@/utils/helper";
 import { AdminPage, Badge, Btn, BtnLink, Card, Empty, FilterChips, Loading, money } from "@/common/components/admin/kit";
+import { orderLabel } from "@/lib/order-label";
 
 type Line = { name: string; quantity: number; image: string | null };
 type Cart = {
@@ -27,6 +28,7 @@ type Cart = {
 type Unpaid = {
   id: number;
   reference: string;
+  number?: number | null;
   name: string;
   phone: string;
   total: number;
@@ -185,7 +187,7 @@ export default function AbandonedPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[1rem] font-extrabold text-[#1C1917]">{order.name}</p>
                     <p className="text-[0.82rem] text-[#78716C]">
-                      <span className="font-mono">{order.reference}</span> · {order.phone} · {ago(order.createdAt)}
+                      <span className="font-mono">{orderLabel(order)}</span> · {order.phone} · {ago(order.createdAt)}
                     </p>
                   </div>
                   <p className="text-[1.05rem] font-extrabold text-[#1C1917]">{money(order.total)}</p>

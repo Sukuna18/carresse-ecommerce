@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { renderInvoicePdf } from "@/lib/invoice-pdf";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+import { orderFileId, orderLabel } from "@/lib/order-label";
 
 function money(value: unknown) {
   return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0))} FCFA`;
@@ -23,8 +24,8 @@ export function invoicePdfFor(order: InvoiceOrder) {
   return renderInvoicePdf(order);
 }
 
-export function invoiceFilename(order: Pick<InvoiceOrder, "reference">) {
-  return `facture-${order.reference}.pdf`;
+export function invoiceFilename(order: Pick<InvoiceOrder, "reference" | "number">) {
+  return `facture-${orderFileId(order)}.pdf`;
 }
 
 function invoiceEmail(order: InvoiceOrder) {
@@ -45,7 +46,7 @@ function invoiceEmail(order: InvoiceOrder) {
 </td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Merci ${escapeHtml(order.prenom)} !</p>
-<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#57534e;">Votre paiement pour la commande <strong>${escapeHtml(order.reference)}</strong> a bien été reçu. Votre facture est en pièce jointe.</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#57534e;">Votre paiement pour la commande <strong>${escapeHtml(orderLabel(order))}</strong> a bien été reçu. Votre facture est en pièce jointe.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;">${rows}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
 ${Number(order.paymentFee) > 0 ? `<tr><td style="padding-bottom:6px;font-size:13px;color:#57534e;">Frais ${order.paiement === "paypal" ? "PayPal" : "de paiement"}</td><td style="padding-bottom:6px;font-size:13px;color:#57534e;text-align:right;">${money(order.paymentFee)}</td></tr>` : ""}
@@ -59,7 +60,7 @@ ${Number(order.paymentFee) > 0 ? `<tr><td style="padding-bottom:6px;font-size:13
 
   const text = [
     `Merci ${order.prenom} !`,
-    `Votre paiement pour la commande ${order.reference} a bien été reçu. Votre facture est en pièce jointe.`,
+    `Votre paiement pour la commande ${orderLabel(order)} a bien été reçu. Votre facture est en pièce jointe.`,
     "",
     ...order.items.map((item) => `- ${item.quantity} × ${item.productName} : ${money(Number(item.price) * item.quantity)}`),
     "",
@@ -69,7 +70,7 @@ ${Number(order.paymentFee) > 0 ? `<tr><td style="padding-bottom:6px;font-size:13
     `— ${SHOP_NAME}`,
   ].join("\n");
 
-  return { subject: `Votre facture ${order.reference} — ${SHOP_NAME}`, html, text };
+  return { subject: `Votre facture ${orderLabel(order)} — ${SHOP_NAME}`, html, text };
 }
 
 /** Envoie la facture PDF d'une commande payée par e-mail et l'inscrit dans l'historique. Ne lève jamais. */

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Package, PackageSearch } from "lucide-react";
 import { readRememberedOrders, rememberedOrderHref, type RememberedOrder } from "@/lib/my-orders";
 import { usePrice } from "@/store/useCurrencyStore";
+import { orderLabel } from "@/lib/order-label";
 
 /**
  * Commandes passées depuis cet appareil, avec leur lien de suivi signé.
@@ -57,7 +58,7 @@ export default function RememberedOrders({ variant = "tracking" }: { variant?: "
           <li key={o.reference}>
             <Link href={rememberedOrderHref(o)} className="flex items-center gap-3 py-3 hover:text-shop-accent">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono text-sm font-bold text-shop-ink">{o.reference}</span>
+                <span className="block truncate font-mono text-sm font-bold text-shop-ink">{orderLabel(o)}</span>
                 <span className="text-xs text-shop-muted">
                   {new Date(o.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                 </span>

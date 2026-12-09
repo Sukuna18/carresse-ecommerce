@@ -92,9 +92,10 @@ export default function CheckoutContent() {
   const [promoCode, setPromoCode] = useState("");
   const [promoData, setPromoData] = useState<{ id: number; discount: number; code: string } | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
+  const [orderNumber, setOrderNumber] = useState<number | null>(null);
   const [orderToken, setOrderToken] = useState<string | null>(null);
   // Paiement par carte en cours (fenêtre Stripe) et son issue.
-  const [cardSheet, setCardSheet] = useState<{ reference: string; token: string | null; total: number } | null>(null);
+  const [cardSheet, setCardSheet] = useState<{ reference: string; number?: number | null; token: string | null; total: number } | null>(null);
   const [cardOutcome, setCardOutcome] = useState<"paid" | "pending" | null>(null);
   const [placedPrenom, setPlacedPrenom] = useState("");
   // Paiement mobile money (Wave / Orange Money) en cours (fenêtre ouverte) et son issue.
@@ -125,6 +126,7 @@ export default function CheckoutContent() {
     // Lu après le montage (localStorage inconnu au rendu serveur).
     /* eslint-disable react-hooks/set-state-in-effect */
     setOrderRef(pending.reference);
+    setOrderNumber(pending.number ?? null);
     setOrderToken(pending.token ?? null);
     setPlacedPrenom(pending.prenom);
     setManual(pending);
@@ -175,17 +177,18 @@ export default function CheckoutContent() {
   const total = beforeFee + paymentFee;
   const paypalFee = paymentFeeFor(feeSettings, "paypal", beforeFee);
 
-  type PlacedOrder = { order: { reference: string; total: string | number; paiement: string }; accessToken?: string | null };
+  type PlacedOrder = { order: { reference: string; number?: number | null; total: string | number; paiement: string }; accessToken?: string | null };
   const createOrder = useMutationApi<PlacedOrder, Record<string, unknown>>("/storefront/orders", "POST", {
     onSuccess: (res) => {
       const placed = res.order;
       const token: string | null = res.accessToken ?? null;
       setOrderRef(placed.reference);
+      setOrderNumber(placed.number ?? null);
       setOrderToken(token);
       setPlacedPrenom(form.prenom);
       setPlacedMethod(placed.paiement);
       // Sans compte : la commande est retrouvable depuis cet appareil.
-      rememberOrder({ reference: placed.reference, token, total: Number(placed.total), createdAt: new Date().toISOString() });
+      rememberOrder({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), createdAt: new Date().toISOString() });
       clearCart();
       clearDraftKey();
       if (placed.paiement === "paypal") {
@@ -200,10 +203,10 @@ export default function CheckoutContent() {
       }
       if (placed.paiement === "card") {
         // Paiement par carte : formulaire Stripe dans une fenêtre, sans quitter le site.
-        setCardSheet({ reference: placed.reference, token, total: Number(placed.total) });
+        setCardSheet({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total) });
       }
       if (isManualMethod(placed.paiement)) {
-        const pending = { method: placed.paiement, reference: placed.reference, token, total: Number(placed.total), prenom: form.prenom, opened: false };
+        const pending = { method: placed.paiement, reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), prenom: form.prenom, opened: false };
         saveManualPending(pending);
         setManual(pending);
       }
@@ -277,6 +280,7 @@ export default function CheckoutContent() {
       <>
         <CheckoutConfirmation
           orderRef={orderRef}
+          orderNumber={orderNumber}
           orderToken={orderToken}
           prenom={placedPrenom || form.prenom}
           manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
@@ -301,6 +305,7 @@ export default function CheckoutContent() {
         {cardSheet ? (
           <CardPaymentSheet
             reference={cardSheet.reference}
+            number={cardSheet.number}
             token={cardSheet.token}
             total={cardSheet.total}
             onPaid={() => {
@@ -321,6 +326,7 @@ export default function CheckoutContent() {
             settings={shopSettings}
             amount={manual.total}
             reference={manual.reference}
+            number={manual.number}
             token={manual.token ?? null}
             opened={manual.opened}
             onOpened={() => {

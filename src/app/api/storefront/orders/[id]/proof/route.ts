@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const order = await prisma.order.findUnique({
       where: { reference },
-      select: { id: true, reference: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentRef: true },
+      select: { id: true, reference: true, number: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentRef: true },
     });
     if (!order) return notFound;
     const customer = await getCustomer(req);

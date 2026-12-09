@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SHIPPING_LABELS } from "@/lib/shipping";
 import { SHOP_CITY, SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+import { orderLabel } from "@/lib/order-label";
 
 export type InvoicePdfOrder = {
   id: number;
@@ -22,6 +23,7 @@ export type InvoicePdfOrder = {
   country: string;
   livraison: string;
   paiement: string;
+  number?: number | null;
   shippingWeight: unknown;
   shippingRate: number | null;
   deliveryPaid?: boolean;
@@ -65,7 +67,7 @@ function optionsOf(value: unknown) {
 /** Facture A4 d'une commande payée. */
 export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Facture ${order.reference} — ${SHOP_NAME}` } });
+    const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Facture ${orderLabel(order)} — ${SHOP_NAME}` } });
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -84,7 +86,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
 
     doc.fillColor(INK).font("Helvetica-Bold").fontSize(22).text("Facture", left, 48, { width, align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor(SOFT);
-    doc.text(`Commande ${order.reference}`, left, doc.y + 2, { width, align: "right" });
+    doc.text(`Commande ${orderLabel(order)}`, left, doc.y + 2, { width, align: "right" });
     doc.text(`Émise le ${format(new Date(), "d MMMM yyyy", { locale: fr })}`, { width, align: "right" });
     const paidLabel = `PAYÉE${order.paidAt ? ` LE ${format(order.paidAt, "d MMM yyyy", { locale: fr }).toUpperCase()}` : ""}`;
     doc.font("Helvetica-Bold").fontSize(8);

@@ -173,6 +173,10 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 - La PWA doit rester installable : manifest, `sw.js`, bannière d'installation, écrans de
   lancement iOS.
 - Montants : utilise `formatMoney()` (`src/lib/money.ts`), qui affiche par exemple « 12 500 FCFA ».
+- Commandes : on montre le **numéro lisible** « #27 » (`orderLabel()`, `src/lib/order-label.ts`)
+  partout où une personne voit la commande (admin, e-mails, facture, WhatsApp, notifications,
+  suivi, étiquettes, export « N° »). La `reference` (« CMD-… », non devinable) reste pour les URL,
+  les liens signés et les métadonnées de paiement. La recherche admin trouve « 27 » et « #27 ».
 
 ## 5. Commandes
 
@@ -228,6 +232,9 @@ passer.
 - Comme le schéma est appliqué par `db push` **sans** `--accept-data-loss`, un changement qui
   supprime une colonne contenant des données bloque la mise en ligne. Dans ce cas, prévois la
   transition (nouvelle colonne, copie, puis suppression dans une version suivante).
+- Même blocage pour un `@unique` ajouté sur une table qui a déjà des lignes : c'est pourquoi
+  `Order.number` est un `autoincrement()` avec un simple index (la séquence suffit à garantir des
+  numéros distincts ; les commandes existantes sont numérotées dans l'ordre de création).
 
 ## 8. Règles de travail
 
