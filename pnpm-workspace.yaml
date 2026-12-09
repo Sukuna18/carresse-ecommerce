@@ -4,3 +4,6 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+
+# node_modules à plat (sans liens symboliques) : Vercel refuse les fonctions qui en contiennent.
+nodeLinker: hoisted
