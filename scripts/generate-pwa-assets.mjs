@@ -32,10 +32,13 @@ const mark = (size, color, dotColor) =>
     ? mask(EMBLEM, size * 0.85, size, color)
     : `<div class="logo" style="color:${color};font-size:${Math.round(size)}px;margin-top:-${Math.round(size * 0.08)}px">${MONO}${BRAND.wordmarkDot ? `<span style="color:${dotColor}">.</span>` : ""}</div>`;
 /** Logo texte : image du logo s'il existe, sinon texte. */
-const word = (size, color, extra = "") =>
-  WORDMARK
-    ? mask(WORDMARK, size * 5.4 * 0.62, size * 0.62, color, extra)
+const word = (size, color, extra = "", maxWidth = Infinity) => {
+  // Jamais plus large que maxWidth (écrans étroits) : la hauteur suit les proportions du logo.
+  const width = Math.min(size * 5.4 * 0.62, maxWidth);
+  return WORDMARK
+    ? mask(WORDMARK, width, width / 5.4, color, extra)
     : `<div class="logo" style="color:${color};font-size:${Math.round(size * 0.62)}px;${extra}">${WORD}${DOT}</div>`;
+};
 
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;800&display=block">`;
 const page = (body, bg) => `<!doctype html><html><head>${FONTS}<style>
@@ -67,21 +70,22 @@ const adminIcon = (px, safe) => {
 };
 
 const shopSplash = (w) => {
-  const logo = Math.round(Math.min(112, w * 0.26));
+  // Logo discret, comme une app : tuile ≈ 25 % de la largeur, logo texte ≈ 50 %.
+  const logo = Math.round(Math.min(80, w * 0.18));
   return page(
     `<div style="width:${Math.round(logo * 1.45)}px;height:${Math.round(logo * 1.45)}px;border-radius:${Math.round(logo * 0.34)}px;background:${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.18)">
        ${mark(logo * 0.85, EMBLEM ? GOLD : "#fff", ACCENT)}
      </div>
-     ${word(logo, EMBLEM ? GOLD : INK, `margin-top:${Math.round(logo * 0.42)}px`)}
+     ${word(logo, EMBLEM ? GOLD : INK, `margin-top:${Math.round(logo * 0.42)}px`, w * 0.55)}
      <div style="margin-top:${Math.round(logo * 0.18)}px;max-width:${Math.round(w * 0.8)}px;color:${INK};opacity:.6;font-weight:500;font-size:${Math.round(logo * 0.2)}px">${esc(BRAND.tagline)}</div>`,
     SHOP_BG,
   );
 };
 
 const adminSplash = (w) => {
-  const logo = Math.round(Math.min(112, w * 0.26));
+  const logo = Math.round(Math.min(80, w * 0.18));
   return page(
-    `${word(logo * 1.2, EMBLEM ? GOLD : "#fff")}
+    `${word(logo * 1.1, EMBLEM ? GOLD : "#fff", "", w * 0.6)}
      <div style="margin-top:${Math.round(logo * 0.26)}px;background:${ACCENT};color:#fff;font-weight:800;letter-spacing:.3em;font-size:${Math.round(logo * 0.17)}px;padding:${Math.round(logo * 0.07)}px ${Math.round(logo * 0.22)}px ${Math.round(logo * 0.07)}px ${Math.round(logo * 0.28)}px;border-radius:999px">ADMIN</div>
      <div style="margin-top:${Math.round(logo * 0.3)}px;color:rgba(255,255,255,.55);font-weight:500;font-size:${Math.round(logo * 0.2)}px">Belle journée de ventes</div>`,
     ADMIN_BG,
