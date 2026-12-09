@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { notifyAdmins } from "@/lib/admin-alerts";
+import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
 
 /**
  * Webhook Stripe : seule source de vérité du paiement par carte.
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest) {
       await prisma.auditLog.create({
         data: { action: "PAYMENT", entite: "Order", entiteId: orderId, details: `Paiement par carte reçu (Stripe${paymentIntent ? ` ${paymentIntent}` : ""})` },
       });
+      // Facture par e-mail (ou rappel dans l'historique tant que l'e-mail n'est pas configuré).
+      after(() => sendInvoiceAfterPayment(orderId));
       const order = await prisma.order.findUnique({ where: { id: orderId }, select: { total: true, prenom: true, ville: true } });
       if (order) {
         after(() =>

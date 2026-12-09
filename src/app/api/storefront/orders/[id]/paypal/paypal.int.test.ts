@@ -49,8 +49,8 @@ beforeEach(() => {
   }));
 });
 
-async function paypalOrder(price = 110000) {
-  await setShopSettings({ deliveryMode: "whatsapp" });
+async function paypalOrder(price = 110000, fees: { paypalFeePercent?: number; paypalFeeFixed?: number } = {}) {
+  await setShopSettings({ deliveryMode: "whatsapp", paypalFeePercent: 0, paypalFeeFixed: 0, ...fees });
   const product = await createProduct({ price });
   const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "paypal" })));
   expect(res.status).toBe(201);
@@ -91,6 +91,33 @@ describe("paiement PayPal", () => {
     expect(await prisma.auditLog.count({ where: { entiteId: order.id, action: "PAYMENT" } })).toBe(1);
     await flushAfter();
     expect(JSON.stringify(testState.pushes)).toContain("Paiement PayPal reçu");
+  });
+
+  it("frais PayPal réglés dans l'admin : ajoutés au total par le serveur, et payés chez PayPal", async () => {
+    const { order, accessToken } = await paypalOrder(110000, { paypalFeePercent: 4, paypalFeeFixed: 100 });
+    const saved = await prisma.order.findUnique({ where: { id: order.id } });
+    expect(Number(saved?.paymentFee)).toBe(4400 + 100);
+    expect(Number(saved?.total)).toBe(110000 + 4500);
+    await call(start, order.reference, accessToken);
+    // 114 500 FCFA → 174,56 €
+    expect(paypal.calls).toContain("montant 174.56 EUR");
+  });
+
+  it("facture : envoyée par e-mail si l'e-mail est configuré, sinon rappel dans l'historique", async () => {
+    const pay = async () => {
+      const { order, accessToken } = await paypalOrder();
+      await call(start, order.reference, accessToken);
+      paypal.captured = { value: "167.70", reference: order.reference };
+      await call(capture, order.reference, accessToken, "/capture");
+      await flushAfter();
+      return order;
+    };
+    const first = await pay();
+    expect(testState.emails).toHaveLength(0);
+    expect((await prisma.auditLog.findFirst({ where: { entiteId: first.id, action: "RECEIPT" } }))?.details).toContain("pas encore configuré");
+    testState.emailConfigured = true;
+    const second = await pay();
+    expect(testState.emails.map((e) => e.subject).join()).toContain(`Votre facture ${second.reference}`);
   });
 
   it("montant encaissé inférieur à la commande : refusée, reste à payer", async () => {

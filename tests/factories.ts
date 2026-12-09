@@ -46,6 +46,8 @@ type SettingsInput = Partial<{
   waveUrl: string | null;
   orangeMoneyUrl: string | null;
   orangeMoneyNumber: string | null;
+  paypalFeePercent: number;
+  paypalFeeFixed: number;
 }>;
 export async function setShopSettings(data: SettingsInput = {}) {
   const defaults = {
@@ -60,6 +62,8 @@ export async function setShopSettings(data: SettingsInput = {}) {
       { id: "regions", name: "Régions", price: 5000, delay: "2 à 5 jours" },
     ],
     waveUrl: "https://pay.wave.com/m/TEST",
+    paypalFeePercent: 0,
+    paypalFeeFixed: 0,
   };
   return prisma.shopSettings.upsert({ where: { id: 1 }, create: { id: 1, ...defaults, ...data }, update: data });
 }

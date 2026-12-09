@@ -199,7 +199,8 @@ export default function AdminCommandeDetail() {
   const units = unitsOf(order);
   const wa = whatsappNumber(order.telephone);
   const discount = Number(order.discount ?? 0);
-  const shippingFee = Math.max(0, Number(order.total) - Number(order.subtotal) + discount);
+  const paymentFee = Number(order.paymentFee ?? 0);
+  const shippingFee = Math.max(0, Number(order.total) - paymentFee - Number(order.subtotal) + discount);
   const shipmentStatus = order.shipment ? SHIPMENT_STATUS.find((s) => s.value === order.shipment!.status)?.label ?? order.shipment.status : null;
 
   const setStatus = (status: OrderStatus) => patchOrder({ status });
@@ -558,6 +559,12 @@ export default function AdminCommandeDetail() {
                     )}
                   </dd>
                 </div>
+                {paymentFee > 0 ? (
+                  <div className="flex justify-between gap-3 py-1">
+                    <dt className="text-[#57534E]">Frais {PAYMENT_LABELS[order.paiement] ?? "de paiement"}</dt>
+                    <dd>{money(paymentFee)}</dd>
+                  </div>
+                ) : null}
                 <div className="mt-1 flex justify-between gap-3 border-t border-[#F1ECE8] pt-3 text-[1.05rem] font-extrabold">
                   <dt>Total</dt>
                   <dd>{money(order.total)}</dd>

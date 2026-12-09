@@ -1,6 +1,6 @@
 /**
  * PayPal Checkout (API REST Orders v2), par redirection (repris de nadirbeauty) : le client paie
- * sur la page PayPal (compte PayPal ou carte), revient sur le site, le serveur encaisse
+ * sur la page PayPal (avec son compte PayPal), revient sur le site, le serveur encaisse
  * (« capture ») et la commande passe payée. PayPal n'a pas le franc CFA : le montant est
  * payé en euros à la parité fixe (1 € = 655,957 FCFA), arrondi au centime supérieur.
  * Env : PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (« live » ou « sandbox »),

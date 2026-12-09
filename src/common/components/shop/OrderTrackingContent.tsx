@@ -44,6 +44,7 @@ interface Order {
   access: "full" | "limited";
   subtotal: string;
   discount: string;
+  paymentFee?: string;
   total: string;
   createdAt: string;
   items: OrderItem[];
@@ -73,6 +74,8 @@ export function OrderTotals({
   subtotal,
   discount,
   total,
+  paymentFee = "0",
+  paiement,
   livraison,
   shippingWeight,
   deliveryPaid,
@@ -80,6 +83,9 @@ export function OrderTotals({
   subtotal: string;
   discount: string;
   total: string;
+  /** Frais PayPal, compris dans le total. */
+  paymentFee?: string;
+  paiement?: string;
   livraison?: string;
   shippingWeight?: string | null;
   /** Livraison réglée sur WhatsApp et marquée payée par la boutique. */
@@ -87,7 +93,8 @@ export function OrderTotals({
 }) {
   const formatPrice = usePrice();
   // Transport = total − (sous-total − remise) : marche aussi pour les anciennes commandes.
-  const shipping = Number(total) - Number(subtotal) + Number(discount);
+  const fee = Number(paymentFee) || 0;
+  const shipping = Number(total) - fee - Number(subtotal) + Number(discount);
   return (
     <div className="space-y-1.5 text-sm text-shop-ink-soft">
       <div className="flex justify-between"><span>Sous-total</span><span>{formatPrice(subtotal)}</span></div>
@@ -107,6 +114,9 @@ export function OrderTotals({
           <span>Livraison {SHIPPING_LABELS[livraison] ?? livraison}</span>
           <span className={deliveryPaid ? "text-shop-success" : "text-shop-muted"}>{deliveryPaid ? "✓ payée" : "sur WhatsApp"}</span>
         </div>
+      ) : null}
+      {fee > 0 ? (
+        <div className="flex justify-between"><span>Frais {paiement ? (PAYMENT_LABELS[paiement] ?? "de paiement") : "de paiement"}</span><span>{formatPrice(fee)}</span></div>
       ) : null}
       <div className="flex justify-between border-t border-shop-line pt-2 text-base font-extrabold text-shop-ink">
         <span>Total</span><span>{formatPrice(total)}</span>
@@ -247,7 +257,7 @@ export default function OrderTrackingContent({
           {order.paiement === "card" && order.paymentStatus === "paid" ? (
             <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement par carte reçu</p>
           ) : null}
-          <OrderTotals subtotal={order.subtotal} discount={order.discount} total={order.total} livraison={order.livraison} shippingWeight={order.shippingWeight} deliveryPaid={order.deliveryPaid} />
+          <OrderTotals subtotal={order.subtotal} discount={order.discount} total={order.total} paymentFee={order.paymentFee} paiement={order.paiement} livraison={order.livraison} shippingWeight={order.shippingWeight} deliveryPaid={order.deliveryPaid} />
         </div>
       </div>
     </div>

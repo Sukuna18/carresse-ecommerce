@@ -69,7 +69,7 @@ export function PayPalButton({ reference, token, total, cancelled = false }: { r
           </span>
         )}
       </button>
-      <p className="text-center text-[0.74rem] text-shop-muted">Compte PayPal ou carte bancaire. Payé en euros au taux fixe (1 € = 655,957 FCFA).</p>
+      <p className="text-center text-[0.74rem] text-shop-muted">Payé en euros au taux fixe (1 € = 655,957 FCFA).</p>
       {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-center text-[0.8rem] text-red-700">{error}</p> : null}
     </div>
   );

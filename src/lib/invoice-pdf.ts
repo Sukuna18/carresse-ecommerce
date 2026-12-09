@@ -28,6 +28,7 @@ export type InvoicePdfOrder = {
   deliveryAmount?: number | null;
   subtotal: unknown;
   discount: unknown;
+  paymentFee?: unknown;
   total: unknown;
   items: { productName: string; quantity: number; price: unknown; selectedOptions: unknown }[];
 };
@@ -151,7 +152,8 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
 
     // Totaux
     const discount = Number(order.discount) || 0;
-    const shipping = Math.max(0, Number(order.total) - Number(order.subtotal) + discount);
+    const fee = Number(order.paymentFee) || 0;
+    const shipping = Math.max(0, Number(order.total) - fee - Number(order.subtotal) + discount);
     const totalsX = right - 240;
     y += 10;
     const totalLine = (label: string, value: string, color = INK) => {
@@ -173,6 +175,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       doc.fillColor(MUTED).fontSize(8).text(`${w} × ${money(order.shippingRate)}/kg`, totalsX, y - 5, { width: 240 });
       y += 8;
     }
+    if (fee > 0) totalLine(`Frais ${PAYMENT_NAMES[order.paiement] ?? "de paiement"}`, money(fee));
     doc.roundedRect(totalsX, y + 2, 240, 30, 7).fill(INK);
     doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(13);
     doc.text("Total payé", totalsX + 12, y + 11, { width: 110 });

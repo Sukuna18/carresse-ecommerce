@@ -9,6 +9,8 @@ import type { PaymentMethod, PaymentSettings } from "@/lib/payments";
 export type StorefrontSettings = DeliverySettings &
   PaymentSettings & {
     usdRate: number;
+    paypalFeePercent?: number;
+    paypalFeeFixed?: number;
     country: string | null;
     currency: Currency;
     cardPayments?: boolean;

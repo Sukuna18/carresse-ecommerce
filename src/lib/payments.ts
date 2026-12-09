@@ -3,7 +3,7 @@
  *  - mobile money « manuel » (Wave, Orange Money) : le client paie dans son app via
  *    le lien / numéro marchand, envoie la capture du reçu, l'admin valide ;
  *  - carte bancaire (Stripe), si les clés Stripe sont dans .env ;
- *  - PayPal (compte PayPal ou carte, payé en euros), si les clés PayPal sont dans .env.
+ *  - PayPal (compte PayPal, payé en euros, frais réglables), si les clés PayPal sont dans .env.
  * Chaque moyen n'apparaît au checkout que s'il est configuré (Admin → Réglages).
  */
 export type ManualMethod = "wave" | "orange_money";

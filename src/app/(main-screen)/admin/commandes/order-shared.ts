@@ -50,6 +50,8 @@ export type Order = {
   paymentProofRef: string | null;
   subtotal: number | string;
   discount: number | string;
+  /** Frais PayPal, compris dans le total. */
+  paymentFee?: number | string;
   total: number | string;
   createdAt: string;
   items: OrderItem[];
@@ -130,7 +132,8 @@ export function buildReceipt(order: Order, money: (v: number | string) => string
     return `• ${item.quantity} × ${item.productName}${options ? ` (${options})` : ""} — ${money(Number(item.price) * item.quantity)}`;
   });
   const discount = Number(order.discount) || 0;
-  const shipping = Math.max(0, Number(order.total) - Number(order.subtotal) + discount);
+  const fee = Number(order.paymentFee) || 0;
+  const shipping = Math.max(0, Number(order.total) - fee - Number(order.subtotal) + discount);
   const paid = order.paymentStatus === "paid";
   return [
     `Bonjour ${order.prenom},`,
@@ -141,6 +144,7 @@ export function buildReceipt(order: Order, money: (v: number | string) => string
     `Sous-total : ${money(order.subtotal)}`,
     discount > 0 ? `Remise : -${money(discount)}` : null,
     shipping > 0 ? `Transport : ${money(shipping)}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
+    fee > 0 ? `Frais ${PAYMENT_LABELS[order.paiement] ?? "de paiement"} : ${money(fee)}` : null,
     `Total : ${money(order.total)}`,
     "",
     paid ? "Paiement : reçu, merci ✅" : `Paiement : ${PAYMENT_LABELS[order.paiement] ?? order.paiement} (en attente)`,

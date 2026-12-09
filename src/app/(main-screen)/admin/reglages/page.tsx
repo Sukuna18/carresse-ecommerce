@@ -23,6 +23,10 @@ type Settings = {
   waveUrl: string | null;
   orangeMoneyUrl: string | null;
   orangeMoneyNumber: string | null;
+  paypalFeePercent: number;
+  paypalFeeFixed: number;
+  paypalEnabled: boolean;
+  paypalLive: boolean;
   stripeEnabled: boolean;
   stripeLive: boolean;
 };
@@ -32,6 +36,8 @@ type Draft = {
   waveUrl: string;
   orangeMoneyUrl: string;
   orangeMoneyNumber: string;
+  paypalFeePercent: string;
+  paypalFeeFixed: string;
   deliveryMode: DeliveryMode;
   zones: ZoneDraft[];
   expressPerKg: string;
@@ -51,6 +57,8 @@ function toDraft(s: Settings): Draft {
     waveUrl: s.waveUrl ?? "",
     orangeMoneyUrl: s.orangeMoneyUrl ?? "",
     orangeMoneyNumber: s.orangeMoneyNumber ?? "",
+    paypalFeePercent: String(s.paypalFeePercent ?? 0),
+    paypalFeeFixed: String(s.paypalFeeFixed ?? 0),
     deliveryMode: s.deliveryMode,
     zones: s.deliveryZones.map((z) => ({ id: z.id, name: z.name, price: String(z.price), delay: z.delay })),
     expressPerKg: String(s.expressPerKg),
@@ -108,6 +116,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
       waveUrl: draft.waveUrl.trim(),
       orangeMoneyUrl: draft.orangeMoneyUrl.trim(),
       orangeMoneyNumber: draft.orangeMoneyNumber.trim(),
+      paypalFeePercent: Math.max(0, num(draft.paypalFeePercent) || 0),
+      paypalFeeFixed: Math.max(0, Math.round(num(draft.paypalFeeFixed) || 0)),
       deliveryMode: draft.deliveryMode,
       deliveryZones: zones,
     };
@@ -159,6 +169,28 @@ function SettingsForm({ settings }: { settings: Settings }) {
             <Field label="Lien de paiement (facultatif)" hint="Lien marchand Orange Money / Max it, s'il existe : ouvre directement l'app.">
               <TextInput value={draft.orangeMoneyUrl} onChange={(e) => set({ orangeMoneyUrl: e.target.value })} placeholder="https://…" inputMode="url" />
             </Field>
+          </div>
+
+          <div className="rounded-xl border border-[#E7E5E4] p-4">
+            <p className="flex flex-wrap items-center gap-2 font-bold">
+              PayPal{" "}
+              {settings.paypalEnabled ? (
+                settings.paypalLive ? <Badge tone="green">Actif</Badge> : <Badge tone="amber">Mode test</Badge>
+              ) : (
+                <Badge tone="gray">Non configuré</Badge>
+              )}
+            </p>
+            <p className="mt-1 text-[0.82rem] text-[#78716C]">
+              Le client paie avec son compte PayPal, en euros au taux fixe (1 € = 655,957 FCFA). Les clés se mettent dans le fichier .env du serveur (PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV=live).
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Field label="Frais PayPal (%)" hint="Ajoutés au total quand le client paie par PayPal. 0 = sans frais.">
+                <TextInput value={draft.paypalFeePercent} onChange={(e) => set({ paypalFeePercent: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="0" />
+              </Field>
+              <Field label="Frais fixes (FCFA)">
+                <TextInput value={draft.paypalFeeFixed} onChange={(e) => set({ paypalFeeFixed: digits(e.target.value) })} inputMode="numeric" placeholder="0" />
+              </Field>
+            </div>
           </div>
 
           <div className="flex items-start gap-3 rounded-xl border border-[#E7E5E4] p-4">

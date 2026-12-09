@@ -48,6 +48,7 @@ function invoiceEmail(order: InvoiceOrder) {
 <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#57534e;">Votre paiement pour la commande <strong>${escapeHtml(order.reference)}</strong> a bien été reçu. Votre facture est en pièce jointe.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;">${rows}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
+${Number(order.paymentFee) > 0 ? `<tr><td style="padding-bottom:6px;font-size:13px;color:#57534e;">Frais ${order.paiement === "paypal" ? "PayPal" : "de paiement"}</td><td style="padding-bottom:6px;font-size:13px;color:#57534e;text-align:right;">${money(order.paymentFee)}</td></tr>` : ""}
 <tr><td style="font-size:15px;font-weight:800;color:#111;">Total payé</td><td style="font-size:15px;font-weight:800;color:${BRAND.colors.accent};text-align:right;">${money(order.total)}</td></tr>
 </table>
 <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#57534e;">Livraison à : ${escapeHtml([order.adresse, order.quartier, order.ville].filter(Boolean).join(", "))}</p>
@@ -62,6 +63,7 @@ function invoiceEmail(order: InvoiceOrder) {
     "",
     ...order.items.map((item) => `- ${item.quantity} × ${item.productName} : ${money(Number(item.price) * item.quantity)}`),
     "",
+    Number(order.paymentFee) > 0 ? `Frais ${order.paiement === "paypal" ? "PayPal" : "de paiement"} : ${money(order.paymentFee)}` : "",
     `Total payé : ${money(order.total)}`,
     SHOP_WHATSAPP ? `Une question ? WhatsApp ${SHOP_WHATSAPP}` : "",
     `— ${SHOP_NAME}`,
@@ -94,6 +96,30 @@ export async function sendInvoiceEmail(orderId: number): Promise<{ ok: boolean; 
     return result.ok ? { ok: true } : { ok: false, error: result.error };
   } catch (error) {
     console.error("[invoice-email]", error);
+    return { ok: false, error: "Erreur lors de l'envoi" };
+  }
+}
+
+/**
+ * Après un paiement confirmé automatiquement (PayPal, carte) : la facture part par e-mail
+ * (repris de nadirbeauty). Tant que l'envoi d'e-mails n'est pas configuré (RESEND_API_KEY,
+ * MAIL_FROM), l'historique de la commande le signale : l'admin l'envoie alors depuis la
+ * commande (WhatsApp ou e-mail pré-rempli). Ne lève jamais.
+ */
+export async function sendInvoiceAfterPayment(orderId: number) {
+  try {
+    if (emailConfigured()) return await sendInvoiceEmail(orderId);
+    await prisma.auditLog.create({
+      data: {
+        action: "RECEIPT",
+        entite: "Order",
+        entiteId: orderId,
+        details: "Facture à envoyer au client : l'envoi automatique par e-mail n'est pas encore configuré (envoyez-la depuis la commande)",
+      },
+    });
+    return { ok: false, error: "not-configured" };
+  } catch (error) {
+    console.error("[invoice-email] après paiement", error);
     return { ok: false, error: "Erreur lors de l'envoi" };
   }
 }

@@ -8,6 +8,8 @@ export default function CheckoutSummary({
   livraisonFee = null,
   total,
   payNote,
+  paymentFee = 0,
+  paymentFeeLabel = "Frais de paiement",
 }: {
   discount: number;
   livraisonLabel?: string;
@@ -16,6 +18,9 @@ export default function CheckoutSummary({
   total: number;
   /** Rappel du montant réellement payé en FCFA quand l'affichage est dans une autre devise. */
   payNote?: string | null;
+  /** Frais du moyen de paiement choisi (PayPal), compris dans le total. */
+  paymentFee?: number;
+  paymentFeeLabel?: string;
 }) {
   const formatPrice = usePrice();
   const items = useCartStore((s) => s.items);
@@ -52,6 +57,12 @@ export default function CheckoutSummary({
               <span>{livraisonFee > 0 ? formatPrice(livraisonFee) : "Offerte"}</span>
             )}
           </div>
+          {paymentFee > 0 ? (
+            <div className="flex justify-between text-sm">
+              <span className="text-stone-500">{paymentFeeLabel}</span>
+              <span>{formatPrice(paymentFee)}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between border-t border-stone-200 pt-3">
             <span className="font-medium">Total</span>
             <span className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">{formatPrice(total)}</span>

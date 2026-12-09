@@ -2,6 +2,7 @@
 import CardPaymentSheet from "./CardPaymentSheet";
 import { CardBrands, StripeMark } from "./PaymentLogos";
 import { PayPalMark, goToPayPal, paypalEuros } from "./PayPalPayment";
+import { paymentFeeFor } from "@/lib/payment-fees";
 import { useStorefrontSettings } from "./CurrencySwitcher";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -167,7 +168,12 @@ export default function CheckoutContent() {
       ? (quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
       : (selectedOption?.price ?? 0);
   const discount = promoData?.discount ?? 0;
-  const total = subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0);
+  const beforeFee = subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0);
+  // Frais PayPal (réglés dans l'admin) : le serveur fait le même calcul et l'ajoute au total.
+  const feeSettings = { paypalFeePercent: shopSettings?.paypalFeePercent ?? 0, paypalFeeFixed: shopSettings?.paypalFeeFixed ?? 0 };
+  const paymentFee = paiement ? paymentFeeFor(feeSettings, paiement, beforeFee) : 0;
+  const total = beforeFee + paymentFee;
+  const paypalFee = paymentFeeFor(feeSettings, "paypal", beforeFee);
 
   type PlacedOrder = { order: { reference: string; total: string | number; paiement: string }; accessToken?: string | null };
   const createOrder = useMutationApi<PlacedOrder, Record<string, unknown>>("/storefront/orders", "POST", {
@@ -477,7 +483,7 @@ export default function CheckoutContent() {
                     id === "card"
                       ? { id, label: "Carte bancaire", desc: "Paiement sécurisé par Stripe, sans quitter le site", logo: <StripeMark size={40} />, extra: <CardBrands size={20} /> }
                       : id === "paypal"
-                        ? { id, label: "PayPal", desc: `Compte PayPal ou carte bancaire · ${paypalEuros(total)} (1 € = 655,957 FCFA)`, logo: <PayPalMark size={40} />, extra: null }
+                        ? { id, label: "PayPal", desc: `Payé en euros : ${paypalEuros(beforeFee + paypalFee)} (taux fixe)${paypalFee > 0 ? ` · frais PayPal inclus (${formatPrice(paypalFee)})` : ""}`, logo: <PayPalMark size={40} />, extra: null }
                         : { id, label: PAYMENT_LABELS[id], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
                   )
                   .map((m) => (
@@ -545,6 +551,8 @@ export default function CheckoutContent() {
           livraisonLabel={selectedOption ? `Livraison · ${selectedOption.name}` : "Livraison"}
           livraisonFee={livraisonFee}
           total={total}
+          paymentFee={paymentFee}
+          paymentFeeLabel={paiement ? `Frais ${PAYMENT_LABELS[paiement]}` : undefined}
           payNote={currency !== "XOF" ? `Montant payé en francs CFA : ${formatMoney(total)}` : null}
         />
       </div>
