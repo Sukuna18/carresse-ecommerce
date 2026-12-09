@@ -116,8 +116,9 @@ export default function ProductGallery({
         ) : null}
       </div>
 
+      {/* Marge de 3 px : le cadre de la miniature choisie (ring 2 px + écart 1 px) dépasse, la bande défilante le couperait. */}
       {count > 1 ? (
-        <div ref={thumbs} className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div ref={thumbs} className="no-scrollbar mt-2 flex gap-2 overflow-x-auto p-[3px] pb-1">
           {images.map((src, i) => (
             <button
               key={src + i}
