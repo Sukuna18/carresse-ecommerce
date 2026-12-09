@@ -38,12 +38,12 @@ export default function StorefrontHome() {
   if (isLoading || !payload) return <HomeSkeleton />;
 
   return (
-    // Dès l'arrivée : tous les produits ; les nouveautés ferment la page.
+    // La bannière ouvre la page, puis tous les produits ; les nouveautés ferment la page.
     <main className="space-y-12 pt-6 sm:space-y-16 sm:pt-8">
+      <HeroCarousel slides={payload.heroSlides} />
       <ProductsGrid products={payload.products} total={payload.totalProducts} />
       <DealsSection products={payload.deals} />
       <CategoryGrid collections={payload.collections} />
-      <HeroCarousel slides={payload.heroSlides} />
       <SpotlightCarousel spotlights={payload.spotlights} />
       <ProductRail title="Nouveautés" subtitle="Les derniers arrivages" href="/produits?sort=new" products={payload.newArrivals} />
     </main>
