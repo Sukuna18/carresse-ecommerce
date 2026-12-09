@@ -1,0 +1,47 @@
+#!/bin/bash
+# /usr/local/bin/shop-update — lancé toutes les 2 minutes (shop-update.timer).
+# Nouvelle image sur GHCR ? → mise à jour du schéma de la base → redémarrage →
+# vérification. Si le site ne répond pas, retour automatique à l'image précédente.
+set -uo pipefail
+# Image : /srv/shop/deploy.env (IMAGE=ghcr.io/<compte>/<dépôt>).
+. /srv/shop/deploy.env
+ENVFILE=/srv/shop/shop.env
+FAILED=/srv/shop/.failed-image   # version déjà refusée : pas de nouvel essai toutes les 2 min
+log() { echo "[shop-update] $*"; }
+fail() { echo "$new" > "$FAILED"; [ -n "$old" ] && docker tag "$old" "$IMAGE:latest"; }
+
+old=$(docker image inspect -f '{{.Id}}' "$IMAGE:latest" 2>/dev/null || true)
+docker pull -q "$IMAGE:latest" >/dev/null || { log "pull impossible (réseau ou jeton GHCR)"; exit 1; }
+new=$(docker image inspect -f '{{.Id}}' "$IMAGE:latest")
+[ "$old" = "$new" ] && exit 0
+if [ -f "$FAILED" ] && [ "$(cat "$FAILED")" = "$new" ]; then
+  [ -n "$old" ] && docker tag "$old" "$IMAGE:latest"
+  exit 0
+fi
+rev=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE:latest" 2>/dev/null | cut -c1-7)
+log "nouvelle version ${rev:-?} — mise en ligne"
+
+# 1. Schéma de la base (sans --accept-data-loss : s'arrête si des données seraient perdues).
+if ! docker run --rm --network host --env-file "$ENVFILE" -w /migrate "$IMAGE:latest" npx prisma db push; then
+  log "ÉCHEC de la mise à jour du schéma : version non mise en ligne"
+  fail
+  exit 1
+fi
+
+# 2. Redémarrage sur la nouvelle image (l'ancienne est gardée pour un retour arrière).
+[ -n "$old" ] && docker tag "$old" "$IMAGE:previous"
+systemctl restart shop
+
+# 3. Vérification : le site doit répondre dans les 90 s, sinon retour à l'image précédente.
+for _ in $(seq 1 45); do
+  if curl -fsS -o /dev/null http://127.0.0.1:3000/api/storefront/settings; then
+    log "en ligne ✓ (${rev:-?})"
+    docker image prune -f >/dev/null
+    exit 0
+  fi
+  sleep 2
+done
+log "le site ne répond pas : retour à la version précédente"
+fail
+[ -n "$old" ] && systemctl restart shop
+exit 1

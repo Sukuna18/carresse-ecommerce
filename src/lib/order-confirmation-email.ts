@@ -1,0 +1,84 @@
+import { PAYMENT_LABELS, isManualMethod } from "@/lib/payments";
+import { BRAND } from "@/config/brand";
+import { emailConfigured, sendEmail } from "@/lib/email";
+import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+import { SHIPPING_LABELS } from "@/lib/shipping";
+
+type ConfirmationOrder = {
+  reference: string;
+  prenom: string;
+  email: string;
+  paiement: string;
+  livraison: string;
+  total: unknown;
+  /** Frais de livraison encaissés (0 : livraison réglée à part sur WhatsApp). */
+  shipping?: unknown;
+  items: { productName: string; quantity: number; price: unknown }[];
+};
+
+function money(value: unknown) {
+  return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0))} FCFA`;
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/**
+ * E-mail de confirmation avec le bouton « Suivre ma commande » (lien signé).
+ * Envoyé seulement si Resend est configuré ; ne lève jamais.
+ */
+export async function sendOrderConfirmationEmail(order: ConfirmationOrder, trackUrl: string) {
+  try {
+    if (!emailConfigured() || !order.email) return;
+    const wave = isManualMethod(order.paiement);
+    const label = PAYMENT_LABELS[order.paiement] ?? order.paiement;
+    const button = wave ? `📷 Payer et envoyer la capture ${label}` : "Suivre ma commande";
+    const rows = order.items
+      .map(
+        (item) =>
+          `<tr><td style="padding:8px 0;font-size:14px;color:#44403c;">${item.quantity} × ${escapeHtml(item.productName)}</td><td style="padding:8px 0;font-size:14px;font-weight:700;color:#111;text-align:right;white-space:nowrap;">${money(Number(item.price) * item.quantity)}</td></tr>`,
+      )
+      .join("");
+    const intro = wave
+      ? `Dernière étape : payez avec ${label} puis envoyez la capture du reçu depuis votre page de suivi. Votre commande part dès que le paiement est vérifié.`
+      : "Nous préparons votre commande. Suivez chaque étape jusqu'à chez vous depuis votre page de suivi.";
+    // Livraison non encaissée par le site (mode « sur WhatsApp ») : on le rappelle.
+    const deliveryNote = Number(order.shipping) > 0 ? "" : "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
+
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f5f5f3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f3;"><tr><td align="center" style="padding:28px 14px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;">
+<tr><td style="background:${BRAND.colors.ink};padding:24px 28px;text-align:center;"><div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${BRAND.wordmark}<span style="color:${BRAND.colors.accent};">.</span></div></td></tr>
+<tr><td style="padding:28px;">
+<p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Merci ${escapeHtml(order.prenom)} !</p>
+<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#57534e;">La commande <strong>${escapeHtml(order.reference)}</strong> a bien été enregistrée (transport ${escapeHtml((SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase())}).</p>
+<p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#57534e;">${intro}</p>
+${deliveryNote ? `<p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#57534e;">💬 ${deliveryNote}</p>` : ""}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;"><tr><td style="border-radius:999px;background:${wave ? BRAND.colors.accent : BRAND.colors.ink};">
+<a href="${escapeHtml(trackUrl)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:800;color:#ffffff;text-decoration:none;">${button}</a>
+</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;">${rows}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;"><tr><td style="font-size:15px;font-weight:800;color:#111;">Total</td><td style="font-size:15px;font-weight:800;color:${BRAND.colors.accent};text-align:right;">${money(order.total)}</td></tr></table>
+${SHOP_WHATSAPP ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#57534e;">Une question ? Écrivez-nous sur WhatsApp au ${escapeHtml(SHOP_WHATSAPP)}.</p>` : ""}
+</td></tr></table></td></tr></table></body></html>`;
+
+    const text = [
+      `Merci ${order.prenom} !`,
+      `La commande ${order.reference} a bien été enregistrée.`,
+      intro,
+      ...(deliveryNote ? [deliveryNote] : []),
+      "",
+      `${button.replace("📷 ", "")} : ${trackUrl}`,
+      "",
+      ...order.items.map((item) => `- ${item.quantity} × ${item.productName} : ${money(Number(item.price) * item.quantity)}`),
+      `Total : ${money(order.total)}`,
+      `— ${SHOP_NAME}`,
+    ].join("\n");
+
+    await sendEmail({ to: order.email, subject: `Votre commande ${order.reference} — ${SHOP_NAME}`, html, text });
+  } catch (error) {
+    console.error("[order-confirmation-email]", error);
+  }
+}

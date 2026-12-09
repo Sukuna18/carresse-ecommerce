@@ -1,0 +1,9 @@
+# /etc/systemd/system/shop-update.service
+[Unit]
+Description=Boutique : mise en ligne de la nouvelle image si disponible
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/shop-update

@@ -1,0 +1,192 @@
+import { PAYMENT_LABELS } from "@/lib/payments";
+import { BRAND } from "@/config/brand";
+import PDFDocument from "pdfkit";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { SHIPPING_LABELS } from "@/lib/shipping";
+import { SHOP_CITY, SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+
+export type InvoicePdfOrder = {
+  id: number;
+  reference: string;
+  createdAt: Date;
+  paidAt: Date | null;
+  prenom: string;
+  nom: string;
+  email: string;
+  telephone: string;
+  adresse: string;
+  quartier: string | null;
+  zone: string | null;
+  ville: string;
+  country: string;
+  livraison: string;
+  paiement: string;
+  shippingWeight: unknown;
+  shippingRate: number | null;
+  deliveryPaid?: boolean;
+  deliveryAmount?: number | null;
+  subtotal: unknown;
+  discount: unknown;
+  total: unknown;
+  items: { productName: string; quantity: number; price: unknown; selectedOptions: unknown }[];
+};
+
+const ACCENT: string = BRAND.colors.accent;
+const INK: string = BRAND.colors.ink;
+const SOFT = "#57534E";
+const MUTED = "#78716C";
+const LINE = "#E7E5E4";
+const GREEN = "#047857";
+
+export const PAYMENT_NAMES: Record<string, string> = PAYMENT_LABELS;
+
+/** Les polices intégrées sont Latin-1 : on remplace les espaces fines d'Intl. */
+function money(value: unknown) {
+  const n = Math.round(Number(value) || 0);
+  return `${new Intl.NumberFormat("fr-FR").format(n).replace(/[  ]/g, " ")} FCFA`;
+}
+
+function weight(kg: unknown) {
+  const n = Number(kg);
+  if (!(n > 0)) return "";
+  return n < 1 ? `${Math.round(n * 1000)} g` : `${String(Number(n.toFixed(3))).replace(".", ",")} kg`;
+}
+
+function optionsOf(value: unknown) {
+  if (!value || typeof value !== "object") return "";
+  return Object.entries(value as Record<string, string>)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k} : ${v}`)
+    .join(" · ");
+}
+
+/** Facture A4 d'une commande payée. */
+export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Facture ${order.reference} — ${SHOP_NAME}` } });
+    const chunks: Buffer[] = [];
+    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    const left = doc.page.margins.left;
+    const right = doc.page.width - doc.page.margins.right;
+    const width = right - left;
+
+    // En-tête : logo « shop. » + coordonnées / « Facture » à droite
+    doc.fillColor(INK).font("Helvetica-Bold").fontSize(28).text(BRAND.wordmark, left, 44, { continued: true });
+    doc.fillColor(ACCENT).text(".");
+    doc.moveDown(0.3).fillColor(SOFT).font("Helvetica").fontSize(8.5);
+    doc.text(SHOP_CITY);
+    if (SHOP_WHATSAPP) doc.text(`WhatsApp ${SHOP_WHATSAPP}`);
+
+    doc.fillColor(INK).font("Helvetica-Bold").fontSize(22).text("Facture", left, 48, { width, align: "right" });
+    doc.font("Helvetica").fontSize(9).fillColor(SOFT);
+    doc.text(`Commande ${order.reference}`, left, doc.y + 2, { width, align: "right" });
+    doc.text(`Émise le ${format(new Date(), "d MMMM yyyy", { locale: fr })}`, { width, align: "right" });
+    const paidLabel = `PAYÉE${order.paidAt ? ` LE ${format(order.paidAt, "d MMM yyyy", { locale: fr }).toUpperCase()}` : ""}`;
+    doc.font("Helvetica-Bold").fontSize(8);
+    const badgeWidth = doc.widthOfString(paidLabel) + 16;
+    const badgeY = doc.y + 6;
+    doc.roundedRect(right - badgeWidth, badgeY, badgeWidth, 16, 8).fill("#D1FAE5");
+    doc.fillColor("#065F46").text(paidLabel, right - badgeWidth, badgeY + 4.5, { width: badgeWidth, align: "center" });
+
+    const ruleY = Math.max(badgeY + 30, 132);
+    doc.moveTo(left, ruleY).lineTo(right, ruleY).lineWidth(1.5).strokeColor(INK).stroke();
+
+    // Client / livraison
+    const boxY = ruleY + 18;
+    const boxW = (width - 18) / 2;
+    const box = (x: number, title: string, lines: { text: string; bold?: boolean }[]) => {
+      doc.roundedRect(x, boxY, boxW, 96, 8).lineWidth(1).strokeColor(LINE).stroke();
+      doc.fillColor(MUTED).font("Helvetica-Bold").fontSize(7.5).text(title, x + 14, boxY + 12, { characterSpacing: 1.4 });
+      let y = boxY + 28;
+      for (const line of lines) {
+        doc.fillColor(INK).font(line.bold ? "Helvetica-Bold" : "Helvetica").fontSize(line.bold ? 11 : 9.5);
+        doc.text(line.text, x + 14, y, { width: boxW - 28 });
+        y = doc.y + 2;
+      }
+    };
+    box(left, "FACTURÉ À", [
+      { text: `${order.prenom} ${order.nom}`.trim(), bold: true },
+      { text: order.telephone },
+      ...(order.email ? [{ text: order.email }] : []),
+    ]);
+    const mode = SHIPPING_LABELS[order.livraison] ?? order.livraison;
+    box(left + boxW + 18, "LIVRÉ À", [
+      { text: [order.adresse, order.quartier, order.zone].filter(Boolean).join(", ") },
+      { text: `${order.ville}, ${order.country}` },
+      { text: `Commande du ${format(order.createdAt, "d MMMM yyyy", { locale: fr })} · transport ${mode.toLowerCase()}` },
+    ]);
+
+    // Articles
+    let y = boxY + 120;
+    const cols = { qty: right - 230, unit: right - 175, total: right - 80 };
+    doc.fillColor(MUTED).font("Helvetica-Bold").fontSize(7.5);
+    doc.text("ARTICLE", left + 4, y, { characterSpacing: 1.2 });
+    doc.text("QTÉ", cols.qty, y, { width: 40, align: "right", characterSpacing: 1.2 });
+    doc.text("PRIX UNITAIRE", cols.unit, y, { width: 90, align: "right", characterSpacing: 1.2 });
+    doc.text("TOTAL", cols.total, y, { width: 76, align: "right", characterSpacing: 1.2 });
+    y += 14;
+    doc.moveTo(left, y).lineTo(right, y).lineWidth(1.2).strokeColor(INK).stroke();
+    y += 8;
+
+    for (const item of order.items) {
+      const options = optionsOf(item.selectedOptions);
+      if (y + 40 > doc.page.height - 200) {
+        doc.addPage();
+        y = doc.page.margins.top;
+      }
+      doc.fillColor(INK).font("Helvetica-Bold").fontSize(10).text(item.productName, left + 4, y, { width: cols.qty - left - 16 });
+      if (options) doc.fillColor(MUTED).font("Helvetica").fontSize(8.5).text(options, left + 4, doc.y);
+      const rowEnd = doc.y;
+      doc.fillColor(INK).font("Helvetica").fontSize(10);
+      doc.text(String(item.quantity), cols.qty, y, { width: 40, align: "right" });
+      doc.text(money(item.price), cols.unit, y, { width: 90, align: "right" });
+      doc.text(money(Number(item.price) * item.quantity), cols.total, y, { width: 76, align: "right" });
+      y = Math.max(rowEnd, y + 18) + 6;
+      doc.moveTo(left, y - 3).lineTo(right, y - 3).lineWidth(0.6).strokeColor("#F1ECE8").stroke();
+    }
+
+    // Totaux
+    const discount = Number(order.discount) || 0;
+    const shipping = Math.max(0, Number(order.total) - Number(order.subtotal) + discount);
+    const totalsX = right - 240;
+    y += 10;
+    const totalLine = (label: string, value: string, color = INK) => {
+      doc.fillColor(color).font("Helvetica").fontSize(10);
+      doc.text(label, totalsX, y, { width: 150 });
+      doc.text(value, totalsX + 120, y, { width: 120, align: "right" });
+      y += 17;
+    };
+    totalLine("Sous-total", money(order.subtotal));
+    if (discount > 0) totalLine("Remise", `-${money(discount)}`, GREEN);
+    const w = weight(order.shippingWeight);
+    if (shipping > 0) {
+      totalLine(`Transport ${mode}${w ? ` (${w})` : ""}`, money(shipping));
+    } else {
+      // Livraison réglée à part, sur WhatsApp : hors total de la facture.
+      totalLine(`Livraison ${mode}`, order.deliveryPaid ? (order.deliveryAmount ? `${money(order.deliveryAmount)} (à part)` : "payée à part") : "réglée à part");
+    }
+    if (shipping > 0 && w && order.shippingRate) {
+      doc.fillColor(MUTED).fontSize(8).text(`${w} × ${money(order.shippingRate)}/kg`, totalsX, y - 5, { width: 240 });
+      y += 8;
+    }
+    doc.roundedRect(totalsX, y + 2, 240, 30, 7).fill(INK);
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(13);
+    doc.text("Total payé", totalsX + 12, y + 11, { width: 110 });
+    doc.text(money(order.total), totalsX + 100, y + 11, { width: 128, align: "right" });
+    y += 42;
+    totalLine("Moyen de paiement", PAYMENT_NAMES[order.paiement] ?? order.paiement);
+
+    // Pied de page
+    y += 24;
+    doc.moveTo(left, y).lineTo(right, y).lineWidth(0.8).strokeColor(LINE).stroke();
+    doc.fillColor(ACCENT).font("Helvetica-Bold").fontSize(12).text("Merci pour votre confiance", left, y + 14, { width, align: "center" });
+    doc.fillColor(SOFT).font("Helvetica").fontSize(8.5);
+    doc.text(`${SHOP_NAME} — ${SHOP_CITY}`, { width, align: "center" });
+
+    doc.end();
+  });
+}

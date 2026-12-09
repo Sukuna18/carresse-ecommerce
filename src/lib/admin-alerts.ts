@@ -1,0 +1,81 @@
+import { PAYMENT_LABELS } from "@/lib/payments";
+/**
+ * Alertes pour la boutique, comme les notifications « nouvelle commande » de
+ * Shopify : un push sur chaque téléphone où un admin a activé les alertes (même
+ * verrouillé) et un e-mail à l'adresse admin. Appelées depuis `after()` : ne
+ * bloquent jamais la requête du client et ne lèvent jamais.
+ */
+import { prisma } from "@/lib/prisma";
+import { broadcastPush } from "@/lib/web-push";
+import { emailConfigured, sendEmail } from "@/lib/email";
+
+type AdminAlert = {
+  /** Court, icône d'abord (lisible d'un coup d'œil) : « 🛍️ Nouvelle commande ». */
+  title: string;
+  /** Montant d'abord : « 25 000 FCFA · Awa · Dakar ». */
+  body: string;
+  /** Page admin ouverte au toucher de l'alerte. */
+  url: string;
+  /** Même tag = la nouvelle alerte remplace l'ancienne sur le téléphone. */
+  tag: string;
+};
+
+function fcfa(value: unknown) {
+  return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0)).replace(/[  ]/g, " ")} FCFA`;
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+async function pushToAdmins(alert: AdminAlert) {
+  const subscriptions = await prisma.pushSubscription.findMany({
+    where: { userId: { not: null } },
+    select: { id: true, endpoint: true, p256dh: true, auth: true },
+  });
+  if (subscriptions.length === 0) return;
+  const { goneIds } = await broadcastPush(subscriptions, { icon: "/icons/admin-192.png", ...alert });
+  if (goneIds.length) await prisma.pushSubscription.deleteMany({ where: { id: { in: goneIds } } });
+}
+
+async function emailAdmin(alert: AdminAlert) {
+  const to = process.env.ADMIN_ALERT_EMAIL;
+  if (!to || !emailConfigured()) return;
+  const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${alert.url}`;
+  await sendEmail({
+    to,
+    subject: `${alert.title} — ${alert.body}`,
+    text: `${alert.title}\n${alert.body}\n\nVoir : ${link}`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:16px;color:#111">
+      <p style="font-size:22px;font-weight:700;margin:0 0 8px">${escapeHtml(alert.title)}</p>
+      <p style="font-size:18px;margin:0 0 18px">${escapeHtml(alert.body)}</p>
+      <a href="${escapeHtml(link)}" style="display:inline-block;background:#111;color:#fff;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:700">Ouvrir la commande</a>
+    </div>`,
+  });
+}
+
+export async function notifyAdmins(alert: AdminAlert) {
+  const results = await Promise.allSettled([pushToAdmins(alert), emailAdmin(alert)]);
+  for (const r of results) if (r.status === "rejected") console.error("[admin-alerts]", r.reason);
+}
+
+/** 🛍️ Nouvelle commande. */
+export function alertNewOrder(order: { id: number; reference: string; total: unknown; prenom: string; ville: string }) {
+  return notifyAdmins({
+    title: "🛍️ Nouvelle commande",
+    body: `${fcfa(order.total)} · ${order.prenom} · ${order.ville}`,
+    url: `/admin/commandes/${order.id}`,
+    tag: `order-${order.id}`,
+  });
+}
+
+/** 🧾 Le client a envoyé le reçu (Wave, Orange Money) : à vérifier, puis marquer payée. */
+export function alertPaymentProof(order: { id: number; reference: string; total: unknown; prenom: string; paiement: string }) {
+  const label = PAYMENT_LABELS[order.paiement] ?? order.paiement;
+  return notifyAdmins({
+    title: `🧾 Preuve de paiement ${label}`,
+    body: `${fcfa(order.total)} · ${order.prenom} · à vérifier dans ${label}`,
+    url: `/admin/commandes/${order.id}`,
+    tag: `order-${order.id}`,
+  });
+}

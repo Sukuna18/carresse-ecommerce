@@ -1,0 +1,182 @@
+// Types et constantes d'affichage partagés par la liste et la fiche commande.
+import type { Tone } from "@/common/components/admin/kit";
+
+export type OrderStatus = "PENDING" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+
+export type OrderItem = {
+  id: number;
+  productName: string;
+  productImage: string;
+  price: number | string;
+  quantity: number;
+  selectedOptions?: Record<string, string> | null;
+};
+
+export type OrderEvent = {
+  id: string;
+  type: "comment" | "status" | "shipment" | "created" | "update";
+  message: string;
+  createdAt: string;
+};
+
+export type Order = {
+  id: number;
+  reference: string;
+  status: OrderStatus;
+  prenom: string;
+  nom: string;
+  email: string;
+  telephone: string;
+  country: string;
+  adresse: string;
+  quartier: string | null;
+  zone: string | null;
+  ville: string;
+  notes: string | null;
+  livraison: string;
+  shippingWeight: number | string | null;
+  shippingRate: number | null;
+  shipping: number | string;
+  /** Livraison réglée sur WhatsApp, marquée par l'admin. */
+  deliveryPaid?: boolean;
+  deliveryPaidAt?: string | null;
+  deliveryAmount?: number | null;
+  paiement: string;
+  paymentRef: string | null;
+  paymentStatus: "pending" | "paid" | string;
+  paidAt: string | null;
+  paymentDeclaredAt: string | null;
+  paymentProofUrl: string | null;
+  paymentProofRef: string | null;
+  subtotal: number | string;
+  discount: number | string;
+  total: number | string;
+  createdAt: string;
+  items: OrderItem[];
+  events?: OrderEvent[];
+  customerOrdersCount?: number;
+  lotId?: number | null;
+  lot?: { id: number; name: string; mode: string; status: string; eta: string | null; departedAt: string | null; arrivedAt: string | null } | null;
+  /** Lien signé vers la facture PDF (commande payée uniquement). */
+  invoicePath?: string | null;
+  /** Lien de suivi signé (60 jours). */
+  trackPath?: string;
+  shipment?: {
+    id: number;
+    status: string;
+    trackingNumber: string | null;
+    livreur: { id: number; nom: string; telephone: string } | null;
+  } | null;
+};
+
+export const STATUSES: OrderStatus[] = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+
+export const STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING: "En attente",
+  CONFIRMED: "Confirmée",
+  SHIPPED: "Expédiée",
+  DELIVERED: "Livrée",
+  CANCELLED: "Annulée",
+};
+
+export const STATUS_PLURALS: Record<OrderStatus, string> = {
+  PENDING: "En attente",
+  CONFIRMED: "Confirmées",
+  SHIPPED: "Expédiées",
+  DELIVERED: "Livrées",
+  CANCELLED: "Annulées",
+};
+
+export const STATUS_TONES: Record<OrderStatus, Tone> = {
+  PENDING: "amber",
+  CONFIRMED: "blue",
+  SHIPPED: "brand",
+  DELIVERED: "green",
+  CANCELLED: "red",
+};
+
+export const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
+  PENDING: "CONFIRMED",
+  CONFIRMED: "SHIPPED",
+  SHIPPED: "DELIVERED",
+  DELIVERED: null,
+  CANCELLED: null,
+};
+
+/** Libellé du bouton qui fait passer à l'étape suivante. */
+export const NEXT_STATUS_ACTIONS: Record<OrderStatus, string> = {
+  PENDING: "Confirmer la commande",
+  CONFIRMED: "Marquer comme expédiée",
+  SHIPPED: "Marquer comme livrée",
+  DELIVERED: "",
+  CANCELLED: "",
+};
+
+export const PAYMENT_LABELS: Record<string, string> = {
+  wave: "Wave",
+  card: "Carte bancaire (Stripe)",
+  orange_money: "Orange Money",
+  cash: "Paiement à la livraison",
+  livraison: "Paiement à la livraison",
+  stripe: "Carte",
+  paypal: "PayPal",
+  whatsapp: "WhatsApp",
+};
+
+/** Récapitulatif texte de la commande (WhatsApp, e-mail pré-rempli). */
+export function buildReceipt(order: Order, money: (v: number | string) => string, invoiceUrl?: string | null, trackUrl?: string | null) {
+  const lines = order.items.map((item) => {
+    const options = Object.values(item.selectedOptions ?? {}).filter(Boolean).join(", ");
+    return `• ${item.quantity} × ${item.productName}${options ? ` (${options})` : ""} — ${money(Number(item.price) * item.quantity)}`;
+  });
+  const discount = Number(order.discount) || 0;
+  const shipping = Math.max(0, Number(order.total) - Number(order.subtotal) + discount);
+  const paid = order.paymentStatus === "paid";
+  return [
+    `Bonjour ${order.prenom},`,
+    `Merci pour votre commande ${order.reference} !`,
+    "",
+    ...lines,
+    "",
+    `Sous-total : ${money(order.subtotal)}`,
+    discount > 0 ? `Remise : -${money(discount)}` : null,
+    shipping > 0 ? `Transport : ${money(shipping)}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
+    `Total : ${money(order.total)}`,
+    "",
+    paid ? "Paiement : reçu, merci ✅" : `Paiement : ${PAYMENT_LABELS[order.paiement] ?? order.paiement} (en attente)`,
+    `Livraison à : ${fullAddress(order)}`,
+    invoiceUrl || trackUrl ? "" : null,
+    trackUrl ? `📦 Suivre votre commande : ${trackUrl}` : null,
+    invoiceUrl ? `📄 Votre facture : ${invoiceUrl}` : null,
+    "",
+    "À très bientôt !",
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+}
+
+export function fullAddress(order: Pick<Order, "adresse" | "quartier" | "zone" | "ville" | "country">) {
+  return [order.adresse, order.quartier, order.zone, order.ville, order.country].filter(Boolean).join(", ");
+}
+
+/** Numéro international pour les liens wa.me (Sénégal par défaut). */
+export function whatsappNumber(phone: string) {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 9) digits = `221${digits}`;
+  return digits;
+}
+
+export function unitsOf(order: Pick<Order, "items">) {
+  return order.items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+/** État du paiement à afficher (badge) — null quand il n'y a rien à signaler. */
+export function paymentBadge(order: Pick<Order, "paiement" | "paymentStatus" | "paymentDeclaredAt" | "status">): { label: string; tone: Tone } | null {
+  if (order.paymentStatus === "paid") return { label: "Payée", tone: "green" };
+  if (order.status === "CANCELLED") return null;
+  if (order.paiement === "card") return { label: "Carte non payée", tone: "gray" };
+  if (order.paiement !== "wave" && order.paiement !== "orange_money") return null;
+  if (order.paymentDeclaredAt) return { label: "Paiement à vérifier", tone: "blue" };
+  return { label: `${order.paiement === "wave" ? "Wave" : "Orange Money"} non payé`, tone: "gray" };
+}

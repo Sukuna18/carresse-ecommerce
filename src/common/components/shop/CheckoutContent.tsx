@@ -1,0 +1,533 @@
+"use client";
+import CardPaymentSheet from "./CardPaymentSheet";
+import { CardBrands, StripeMark } from "./PaymentLogos";
+import { useStorefrontSettings } from "./CurrencySwitcher";
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useCartStore } from "@/store/useCartStore";
+import { useMutationApi } from "@/hooks/useApi";
+import { toastMessage } from "@/utils/helper";
+import { useCustomerStore } from "@/store/useCustomerStore";
+import { ContentLoader } from "@/common/components/ui/content-loader";
+import { rememberOrder } from "@/lib/my-orders";
+import { clearDraftKey, draftKey, saveCheckoutDraft, takePrefill } from "@/lib/checkout-draft";
+import CheckoutStepper, { type Step } from "./CheckoutStepper";
+import CheckoutSummary from "./CheckoutSummary";
+import CheckoutConfirmation from "./CheckoutConfirmation";
+import { formatMoney } from "@/lib/money";
+import { useQuery } from "@tanstack/react-query";
+import myAxios from "@/lib/axios/myAxios";
+import { formatWeight } from "@/lib/shipping";
+import { deliveryChargedOnline, deliveryOptions } from "@/lib/delivery";
+import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
+import { useCurrency, usePrice } from "@/store/useCurrencyStore";
+import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
+
+/**
+ * Après la fenêtre de paiement par carte : la page était bloquée (pas de défilement)
+ * pendant qu'elle était ouverte, on remonte en haut de la confirmation une fois fermée.
+ */
+function scrollTopAfterSheet() {
+  requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" })));
+}
+
+export default function CheckoutContent() {
+  const items = useCartStore((s) => s.items);
+  const cartHydrated = useCartStore((s) => s.hydrated);
+  const subtotal = useCartStore((s) => s.subtotal());
+  const clearCart = useCartStore((s) => s.clearCart);
+
+  const customer = useCustomerStore((s) => s.customer);
+  const hydrated = useCustomerStore((s) => s.hydrated);
+  const hydrate = useCustomerStore((s) => s.hydrate);
+
+  const [step, setStep] = useState<Step>("info");
+  const stepsTop = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+
+  // À chaque changement d'étape, on remonte en haut du formulaire (indicateur d'étapes) :
+  // sinon, sur mobile, on reste en bas de la page et on tombe sur le récapitulatif.
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    if (step === "confirmation") {
+      // Instantané : la page raccourcit d'un coup, un défilement animé s'arrêtait en route.
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    const el = stepsTop.current;
+    if (!el) return;
+    const headerOffset = 140; // en-tête fixe de la boutique
+    window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerOffset), behavior: "smooth" });
+  }, [step]);
+  const [form, setForm] = useState({
+    prenom: "", nom: "", email: "", telephone: "",
+    adresse: "", quartier: "", ville: "Dakar", country: "Sénégal", notes: "",
+    livraison: "", paiement: "",
+  });
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // Pré-remplit les champs depuis le profil client (modifiables ensuite)
+  useEffect(() => {
+    if (!customer) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pré-remplissage unique depuis le profil
+    setForm((f) => ({
+      ...f,
+      prenom: f.prenom || customer.prenom,
+      nom: f.nom || customer.nom,
+      email: f.email || customer.email,
+      telephone: f.telephone || customer.telephone,
+      adresse: f.adresse || customer.adresse || "",
+      quartier: f.quartier || customer.quartier || "",
+      ville: f.ville || customer.ville || "Dakar",
+    }));
+  }, [customer]);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoData, setPromoData] = useState<{ id: number; discount: number; code: string } | null>(null);
+  const [orderRef, setOrderRef] = useState<string | null>(null);
+  const [orderToken, setOrderToken] = useState<string | null>(null);
+  // Paiement par carte en cours (fenêtre Stripe) et son issue.
+  const [cardSheet, setCardSheet] = useState<{ reference: string; token: string | null; total: number } | null>(null);
+  const [cardOutcome, setCardOutcome] = useState<"paid" | "pending" | null>(null);
+  const [placedPrenom, setPlacedPrenom] = useState("");
+  // Paiement mobile money (Wave / Orange Money) en cours (fenêtre ouverte) et son issue.
+  const [manual, setManual] = useState<Omit<ManualPending, "savedAt"> | null>(null);
+  const [manualOutcome, setManualOutcome] = useState<"sent" | "later" | null>(null);
+  const [placedMethod, setPlacedMethod] = useState<string | null>(null);
+
+  // Lien de récupération d'un panier abandonné : contact pré-rempli (lu une fois).
+  useEffect(() => {
+    const prefill = takePrefill();
+    if (!prefill) return;
+    // Lu après le montage depuis le stockage du navigateur.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm((f) => ({
+      ...f,
+      prenom: prefill.prenom || f.prenom,
+      nom: prefill.nom || f.nom,
+      email: prefill.email || f.email,
+      telephone: prefill.telephone || f.telephone,
+      ville: prefill.ville || f.ville,
+    }));
+  }, []);
+
+  // Retour après un rechargement pendant le paiement mobile money : on rouvre la fenêtre.
+  useEffect(() => {
+    const pending = readManualPending();
+    if (!pending) return;
+    // Lu après le montage (localStorage inconnu au rendu serveur).
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setOrderRef(pending.reference);
+    setOrderToken(pending.token ?? null);
+    setPlacedPrenom(pending.prenom);
+    setManual(pending);
+    setPlacedMethod(pending.method);
+    setStep("confirmation");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  const closeManual = (outcome: "sent" | "later") => {
+    clearManualPending();
+    setManual(null);
+    setManualOutcome(outcome);
+  };
+
+  const price = usePrice();
+  const currency = useCurrency();
+  const formatPrice = price;
+
+  // Livraison et paiement selon les réglages de la boutique (Admin → Réglages).
+  const shopSettings = useStorefrontSettings();
+  const deliveryMode = shopSettings?.deliveryMode ?? "zones";
+  const options = shopSettings ? deliveryOptions(shopSettings) : [];
+  // Mode au kilo : frais calculés par le serveur pour ce panier (même calcul que la commande).
+  const quoteItems = items.map((it) => ({ productId: it.productId, quantity: it.quantity }));
+  const { data: quote } = useQuery({
+    queryKey: ["shipping-quote", quoteItems],
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () =>
+      (await myAxios.post<{ weight: number; options: { id: string; fee: number }[] }>("/storefront/shipping-quote", { items: quoteItems })).data,
+    enabled: deliveryMode === "per_kg" && quoteItems.length > 0,
+  });
+  // Option et moyen choisis : le premier disponible tant que le client n'a rien choisi.
+  const livraison = options.some((o) => o.id === form.livraison) ? form.livraison : (options[0]?.id ?? "");
+  const methods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
+  const paiement = (methods.includes(form.paiement as PaymentMethod) ? form.paiement : methods[0]) as PaymentMethod | undefined;
+  const selectedOption = options.find((o) => o.id === livraison);
+  const livraisonFee: number | null = !deliveryChargedOnline(deliveryMode)
+    ? null
+    : deliveryMode === "per_kg"
+      ? (quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
+      : (selectedOption?.price ?? 0);
+  const discount = promoData?.discount ?? 0;
+  const total = subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0);
+
+  type PlacedOrder = { order: { reference: string; total: string | number; paiement: string }; accessToken?: string | null };
+  const createOrder = useMutationApi<PlacedOrder, Record<string, unknown>>("/storefront/orders", "POST", {
+    onSuccess: (res) => {
+      const placed = res.order;
+      const token: string | null = res.accessToken ?? null;
+      setOrderRef(placed.reference);
+      setOrderToken(token);
+      setPlacedPrenom(form.prenom);
+      setPlacedMethod(placed.paiement);
+      // Sans compte : la commande est retrouvable depuis cet appareil.
+      rememberOrder({ reference: placed.reference, token, total: Number(placed.total), createdAt: new Date().toISOString() });
+      clearCart();
+      clearDraftKey();
+      if (placed.paiement === "card") {
+        // Paiement par carte : formulaire Stripe dans une fenêtre, sans quitter le site.
+        setCardSheet({ reference: placed.reference, token, total: Number(placed.total) });
+      }
+      if (isManualMethod(placed.paiement)) {
+        const pending = { method: placed.paiement, reference: placed.reference, token, total: Number(placed.total), prenom: form.prenom, opened: false };
+        saveManualPending(pending);
+        setManual(pending);
+      }
+      setStep("confirmation");
+    },
+    onError: (error) => {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toastMessage(message ?? "Erreur lors de la commande", "error");
+    },
+  });
+
+  const validatePromo = useMutationApi<{ id: number; discount: number; code: string }, { code: string; orderAmount: number }>(
+    "/storefront/promo/validate", "POST",
+    {
+      onSuccess: (data) => {
+        setPromoData(data);
+        toastMessage("Code promo appliqué", "success");
+      },
+      onError: () => {
+        setPromoData(null);
+        toastMessage("Code promo invalide", "error");
+      },
+    },
+  );
+
+  const update = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const goToStep = (target: Step) => {
+    if (target === "livraison" && (!form.prenom.trim() || !form.telephone.trim())) {
+      toastMessage("Prénom et téléphone requis", "error");
+      return;
+    }
+    if (target === "livraison" && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+      toastMessage("Email valide requis (il sert au suivi de commande)", "error");
+      return;
+    }
+    if (target === "paiement" && !form.adresse.trim()) {
+      toastMessage("Adresse requise", "error");
+      return;
+    }
+    if (target === "livraison" || target === "paiement") {
+      // Panier gardé avec le contact (« Paniers abandonnés ») + fiche client, même si la commande n'aboutit pas.
+      saveCheckoutDraft(
+        { prenom: form.prenom, nom: form.nom, email: form.email, telephone: form.telephone, ville: form.ville },
+        items,
+      );
+    }
+    setStep(target);
+  };
+
+  const submitOrder = () => {
+    if (!paiement) {
+      toastMessage("Aucun moyen de paiement disponible pour le moment. Contactez la boutique.", "error");
+      return;
+    }
+    createOrder.mutate({
+      ...form,
+      livraison,
+      paiement,
+      // Le serveur recalcule prix, remise et total depuis la base.
+      items: items.map((it) => ({
+        productId: it.productId, quantity: it.quantity, selectedOptions: it.selectedOptions,
+      })),
+      promoCodeId: promoData?.id ?? null,
+      draftKey: draftKey(),
+    });
+  };
+
+  if (step === "confirmation") {
+    return (
+      <>
+        <CheckoutConfirmation
+          orderRef={orderRef}
+          orderToken={orderToken}
+          prenom={placedPrenom || form.prenom}
+          manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
+          payment={
+            manual
+              ? "manual-pending"
+              : manualOutcome === "sent"
+                ? "manual-sent"
+                : manualOutcome === "later"
+                  ? "manual-pending"
+                  : cardOutcome === "paid"
+                    ? "card-paid"
+                    : cardSheet || cardOutcome === "pending"
+                      ? "card-pending"
+                      : undefined
+          }
+        />
+        {cardSheet ? (
+          <CardPaymentSheet
+            reference={cardSheet.reference}
+            token={cardSheet.token}
+            total={cardSheet.total}
+            onPaid={() => {
+              setCardSheet(null);
+              setCardOutcome("paid");
+              scrollTopAfterSheet();
+            }}
+            onClose={() => {
+              setCardSheet(null);
+              setCardOutcome((current) => current ?? "pending");
+              scrollTopAfterSheet();
+            }}
+          />
+        ) : null}
+        {manual && shopSettings ? (
+          <ManualPayment
+            method={manual.method}
+            settings={shopSettings}
+            amount={manual.total}
+            reference={manual.reference}
+            token={manual.token ?? null}
+            opened={manual.opened}
+            onOpened={() => {
+              const next = { ...manual, opened: true };
+              saveManualPending(next);
+              setManual(next);
+            }}
+            onSent={() => closeManual("sent")}
+            onLater={() => closeManual("later")}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  // Évite le flash avant lecture du cookie client
+  if (!hydrated || !cartHydrated) return <ContentLoader />;
+
+  if (items.length === 0) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-6xl flex-col items-center justify-center px-4 py-16 text-center">
+        <h1 className="font-display font-extrabold tracking-tight text-[2rem] text-shop-ink">
+          Aucun article à commander
+        </h1>
+        <Link href="/produits" className="mt-6 bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white rounded-full">
+          Voir les produits
+        </Link>
+      </div>
+    );
+  }
+
+  const inputCls = "w-full border border-stone-300 px-4 py-3 text-sm text-shop-ink focus:border-shop-accent focus:outline-none transition-colors";
+  const labelCls = "mb-1.5 block text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-stone-500";
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+      <h1 className="mb-8 font-display font-extrabold tracking-tight text-[2rem]  text-shop-ink sm:text-[2rem]">
+        Finaliser la commande
+      </h1>
+
+      <div ref={stepsTop}>
+        <CheckoutStepper step={step} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
+        {/* Form steps */}
+        <div className="lg:col-span-2">
+          {step === "info" && (
+            <div className="space-y-5">
+              <h2 className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">Vos informations</h2>
+              {!customer ? (
+                <p className="-mt-2 text-sm text-stone-500">
+                  Pas besoin de compte pour commander.{" "}
+                  <Link href="/compte" className="font-semibold text-shop-ink underline underline-offset-2">
+                    Déjà client ? Se connecter
+                  </Link>
+                </p>
+              ) : null}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Prénom *</label>
+                  <input className={inputCls} value={form.prenom} onChange={(e) => update("prenom", e.target.value)} placeholder="Aissatou" />
+                </div>
+                <div>
+                  <label className={labelCls}>Nom</label>
+                  <input className={inputCls} value={form.nom} onChange={(e) => update("nom", e.target.value)} placeholder="Diallo" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Email</label>
+                  <input className={inputCls} type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="aissatou@email.com" />
+                </div>
+                <div>
+                  <label className={labelCls}>Téléphone *</label>
+                  <input className={inputCls} value={form.telephone} onChange={(e) => update("telephone", e.target.value)} placeholder="+221 77 000 00 00" />
+                </div>
+              </div>
+              <button onClick={() => goToStep("livraison")} className="bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-shop-accent-dark rounded-full">
+                Continuer vers la livraison
+              </button>
+            </div>
+          )}
+
+          {step === "livraison" && (
+            <div className="space-y-5">
+              <h2 className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">Adresse de livraison</h2>
+              <div>
+                <label className={labelCls}>Adresse *</label>
+                <input className={inputCls} value={form.adresse} onChange={(e) => update("adresse", e.target.value)} placeholder="Rue 10, Cité Keur Gorgui" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Quartier</label>
+                  <input className={inputCls} value={form.quartier} onChange={(e) => update("quartier", e.target.value)} placeholder="Plateau" />
+                </div>
+                <div>
+                  <label className={labelCls}>Ville *</label>
+                  <input className={inputCls} value={form.ville} onChange={(e) => update("ville", e.target.value)} placeholder="Dakar" />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Pays</label>
+                <input className={inputCls} value={form.country} onChange={(e) => update("country", e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>{deliveryMode === "zones" ? "Zone de livraison" : "Mode de livraison"}</label>
+                <div className="space-y-2">
+                  {options.map((o) => {
+                    const fee = deliveryMode === "per_kg" ? quote?.options.find((q) => q.id === o.id)?.fee : o.price;
+                    return (
+                      <label
+                        key={o.id}
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:border-shop-accent ${livraison === o.id ? "border-shop-accent bg-shop-accent-soft/40" : "border-stone-300"}`}
+                      >
+                        <input type="radio" name="livraison" value={o.id} checked={livraison === o.id} onChange={(e) => update("livraison", e.target.value)} className="accent-shop-accent" />
+                        <div className="flex-1">
+                          <p className="text-sm font-semibold text-shop-ink">{o.name}</p>
+                          {o.delay ? <p className="text-[0.72rem] text-stone-500">{o.delay}</p> : null}
+                          {o.perKg ? <p className="text-[0.72rem] text-stone-500">{price(o.perKg)} / kg</p> : null}
+                        </div>
+                        {deliveryChargedOnline(deliveryMode) && fee != null ? (
+                          <span className="text-sm font-bold text-shop-ink">{fee > 0 ? price(fee) : "Offerte"}</span>
+                        ) : null}
+                      </label>
+                    );
+                  })}
+                </div>
+                {deliveryMode === "whatsapp" ? (
+                  <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-stone-500">
+                    <span aria-hidden>💬</span>
+                    Les frais de livraison se règlent à part, sur WhatsApp avec la boutique, après votre commande.
+                  </p>
+                ) : deliveryMode === "per_kg" && quote ? (
+                  <p className="mt-2 text-[0.72rem] text-stone-500">Poids du colis : {formatWeight(quote.weight)}. Frais calculés au poids, payés avec la commande.</p>
+                ) : null}
+              </div>
+              <div>
+                <label className={labelCls}>Notes (optionnel)</label>
+                <textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => update("notes", e.target.value)} placeholder="Instructions de livraison…" />
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setStep("info")} className="border border-stone-300 px-6 py-4 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-stone-600 hover:border-shop-accent">← Retour</button>
+                <button onClick={() => goToStep("paiement")} className="flex-1 bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white hover:bg-shop-accent-dark rounded-full">Continuer vers le paiement</button>
+              </div>
+            </div>
+          )}
+
+          {step === "paiement" && (
+            <div className="space-y-5">
+              <h2 className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">Mode de paiement</h2>
+              <div className="space-y-2">
+                {methods.length === 0 ? (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    Le paiement en ligne sera bientôt disponible. Contactez la boutique sur WhatsApp pour commander.
+                  </p>
+                ) : null}
+                {methods
+                  .map((id) =>
+                    id === "card"
+                      ? { id, label: "Carte bancaire", desc: "Paiement sécurisé par Stripe, sans quitter le site", logo: <StripeMark size={40} />, extra: <CardBrands size={20} /> }
+                      : { id, label: PAYMENT_LABELS[id], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
+                  )
+                  .map((m) => (
+                  <label
+                    key={m.id}
+                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors ${paiement === m.id ? "border-shop-ink bg-white ring-1 ring-shop-ink" : "border-stone-300 hover:border-shop-ink"}`}
+                  >
+                    <input type="radio" name="paiement" value={m.id} checked={paiement === m.id} onChange={(e) => update("paiement", e.target.value)} className="sr-only" />
+                    {m.logo}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-shop-ink">{m.label}</p>
+                      <p className="text-[0.72rem] text-stone-500">{m.desc}</p>
+                      {m.extra ? <div className="mt-1.5">{m.extra}</div> : null}
+                    </div>
+                    <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${paiement === m.id ? "border-shop-ink" : "border-stone-300"}`}>
+                      {paiement === m.id ? <span className="h-2.5 w-2.5 rounded-full bg-shop-ink" /> : null}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {/* Code promo */}
+              <div className="border-t border-stone-200 pt-5">
+                <label className={labelCls}>Code promo</label>
+                <div className="flex gap-2">
+                  <input className={inputCls} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="SAISON10" />
+                  <button
+                    onClick={() => validatePromo.mutate({ code: promoCode, orderAmount: subtotal })}
+                    disabled={validatePromo.isPending || !promoCode}
+                    className="border border-shop-accent px-6 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-shop-accent hover:bg-shop-accent-dark hover:text-white disabled:opacity-50"
+                  >
+                    Appliquer
+                  </button>
+                </div>
+                {promoData && (
+                  <p className="mt-2 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-green-700">
+                    ✓ {promoData.code} appliqué — remise {formatPrice(promoData.discount)}
+                  </p>
+                )}
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setStep("livraison")} className="border border-stone-300 px-6 py-4 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-stone-600 hover:border-shop-accent">← Retour</button>
+                <button
+                  onClick={submitOrder}
+                  disabled={createOrder.isPending || !paiement}
+                  className="flex-1 bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white hover:bg-shop-accent-dark disabled:opacity-50 rounded-full"
+                >
+                  {createOrder.isPending
+                    ? "Envoi en cours…"
+                    : paiement === "card"
+                      ? `Payer par carte · ${formatPrice(total)}`
+                      : paiement
+                        ? `Payer avec ${PAYMENT_LABELS[paiement]} · ${formatPrice(total)}`
+                        : "Paiement indisponible"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Résumé sticky */}
+        <CheckoutSummary
+          discount={discount}
+          livraisonLabel={selectedOption ? `Livraison · ${selectedOption.name}` : "Livraison"}
+          livraisonFee={livraisonFee}
+          total={total}
+          payNote={currency !== "XOF" ? `Montant payé en francs CFA : ${formatMoney(total)}` : null}
+        />
+      </div>
+    </div>
+  );
+}

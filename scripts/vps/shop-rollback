@@ -1,0 +1,9 @@
+#!/bin/bash
+# /usr/local/bin/shop-rollback — revient à l'image précédente (en cas de souci).
+set -euo pipefail
+# Image : /srv/shop/deploy.env (IMAGE=ghcr.io/<compte>/<dépôt>).
+. /srv/shop/deploy.env
+docker image inspect "$IMAGE:previous" >/dev/null 2>&1 || { echo "Pas de version précédente."; exit 1; }
+docker tag "$IMAGE:previous" "$IMAGE:latest"
+systemctl restart shop
+echo "Retour à la version précédente effectué."

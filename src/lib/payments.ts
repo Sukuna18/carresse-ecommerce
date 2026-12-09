@@ -1,0 +1,62 @@
+/**
+ * Moyens de paiement de la boutique. Tout se paie en ligne :
+ *  - mobile money « manuel » (Wave, Orange Money) : le client paie dans son app via
+ *    le lien / numéro marchand, envoie la capture du reçu, l'admin valide ;
+ *  - carte bancaire (Stripe), si les clés Stripe sont dans .env.
+ * Chaque moyen n'apparaît au checkout que s'il est configuré (Admin → Réglages).
+ */
+export type ManualMethod = "wave" | "orange_money";
+export type PaymentMethod = ManualMethod | "card";
+export const MANUAL_METHODS: ManualMethod[] = ["wave", "orange_money"];
+
+export const PAYMENT_LABELS: Record<string, string> = {
+  wave: "Wave",
+  orange_money: "Orange Money",
+  card: "Carte bancaire",
+};
+
+/** Couleurs et logo de chaque app de mobile money (fenêtre de paiement, boutons). */
+export const MANUAL_THEME: Record<ManualMethod, { color: string; dark: string; soft: string; logo: string; app: string }> = {
+  wave: { color: "#1DC8F2", dark: "#0a9cc4", soft: "#E8F9FE", logo: "/assets/payments/wave.png", app: "Wave" },
+  orange_money: { color: "#FF7900", dark: "#C75E00", soft: "#FFF1E5", logo: "/assets/payments/orange-money.svg", app: "Orange Money / Max it" },
+};
+
+export function isManualMethod(value: unknown): value is ManualMethod {
+  return value === "wave" || value === "orange_money";
+}
+
+/** Coordonnées marchandes (réglages admin). */
+export type PaymentSettings = {
+  waveUrl: string | null;
+  orangeMoneyUrl: string | null;
+  orangeMoneyNumber: string | null;
+};
+
+export type ManualPaymentInfo = {
+  method: ManualMethod;
+  /** Lien qui ouvre l'app (montant pré-rempli pour Wave). */
+  link: string | null;
+  /** Numéro / code marchand à saisir dans l'app (Orange Money). */
+  number: string | null;
+};
+
+/** Ce que le client utilise pour payer avec ce moyen ; null s'il n'est pas configuré. */
+export function manualPaymentInfo(settings: PaymentSettings, method: ManualMethod, amount: number): ManualPaymentInfo | null {
+  if (method === "wave") {
+    const url = settings.waveUrl?.trim();
+    if (!url) return null;
+    // Wave accepte ?amount= : le montant exact est pré-rempli.
+    return { method, link: `${url}${url.includes("?") ? "&" : "?"}amount=${Math.round(amount)}`, number: null };
+  }
+  const url = settings.orangeMoneyUrl?.trim() || null;
+  const number = settings.orangeMoneyNumber?.trim() || null;
+  if (!url && !number) return null;
+  return { method, link: url, number };
+}
+
+/** Moyens proposés au checkout, dans l'ordre d'affichage. */
+export function enabledMethods(settings: PaymentSettings, cardEnabled: boolean): PaymentMethod[] {
+  const methods: PaymentMethod[] = MANUAL_METHODS.filter((m) => manualPaymentInfo(settings, m, 0) != null);
+  if (cardEnabled) methods.push("card");
+  return methods;
+}

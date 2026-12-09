@@ -1,0 +1,72 @@
+# À chaque push sur main : tests → image Docker publiée sur GHCR.
+# Le VPS vérifie toutes les 2 minutes s'il y a une nouvelle image et la met en
+# ligne tout seul (scripts/vps/shop-update) : GitHub ne se connecte jamais au serveur.
+name: Tests et image de production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  tests:
+    name: Tests (unitaires + intégration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Client Prisma
+        run: npx prisma generate
+        env:
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Tests
+        run: pnpm test
+
+  image:
+    name: Image de production
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Image nommée d'après le dépôt : ghcr.io/<compte>/<dépôt> (en minuscules).
+      - name: Nom de l'image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          # Adresse publique du site : variable du dépôt (Settings → Variables → Actions).
+          build-args: |
+            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

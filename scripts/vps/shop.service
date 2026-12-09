@@ -1,0 +1,22 @@
+# /etc/systemd/system/shop.service — la boutique, lancée depuis l'image Docker publiée par GitHub.
+# Image et domaine : /srv/shop/deploy.env (écrit par scripts/vps/install.sh).
+[Unit]
+Description=Boutique (image Docker GHCR)
+After=docker.service postgresql.service network-online.target
+Requires=docker.service
+Wants=postgresql.service
+
+[Service]
+EnvironmentFile=/srv/shop/deploy.env
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f shop
+# Réseau de l'hôte : le site écoute sur 127.0.0.1:3000 (derrière Caddy) et joint
+# PostgreSQL sur 127.0.0.1. Secrets : /srv/shop/shop.env (jamais dans l'image).
+# Photos et reçus : /srv/shop/uploads (gardés d'une version à l'autre).
+ExecStart=/usr/bin/docker run --rm --name shop --network host --env-file /srv/shop/shop.env \
+  -v /srv/shop/uploads:/app/uploads -e HOSTNAME=127.0.0.1 -e PORT=3000 ${IMAGE}:latest
+ExecStop=/usr/bin/docker stop -t 15 shop
+
+[Install]
+WantedBy=multi-user.target

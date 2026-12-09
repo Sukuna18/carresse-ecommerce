@@ -1,0 +1,267 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Brand Gentelella — bleu nuit + accent */
+  --primary: #2a3f54;
+  --primary-foreground: #ffffff;
+  --primary-accent: #179ba6;
+  --primary-sidebar: #2a3f54;
+  --primary-sidebar-deep: #243447;
+  --primary-topbar: #2a3f54;
+
+  /* Surfaces */
+  --background: #f5f5f5;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* UI */
+  --secondary: #f1f1f1;
+  --secondary-foreground: #334155;
+  --muted: #f5f5f5;
+  --muted-foreground: #5e6e80;
+  --accent: #eef2f7;
+  --accent-foreground: #2a3f54;
+  --destructive: #e74c3c;
+  --destructive-foreground: #ffffff;
+
+  /* Borders & inputs */
+  --border: #e6e9ed;
+  --input: #ced4da;
+  --ring: rgba(42, 63, 84, 0.3);
+
+  /* Charts */
+  --chart-1: #2a3f54;
+  --chart-2: #179ba6;
+  --chart-3: #f5a623;
+  --chart-4: #9b59b6;
+  --chart-5: #e74c3c;
+
+  /* Radius */
+  --radius: 0.5rem;
+
+  /* Sidebar */
+  --sidebar: #2a3f54;
+  --sidebar-foreground: #d6e0ea;
+  --sidebar-primary: #179ba6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #243447;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(23, 155, 166, 0.4);
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius));
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  /* Layout shell Gentelella — fond gris clair */
+  .app-shell {
+    background: var(--background);
+  }
+
+  /* Topbar fine sombre */
+  .gentelella-topbar {
+    background: var(--primary-topbar);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  /* Carte simple blanche Gentelella */
+  .gentelella-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Zone de scroll du contenu principal */
+  .app-main-scroll {
+    position: relative;
+    z-index: 1;
+    padding: 1.25rem;
+    overflow: auto;
+    animation: appFadeUp 220ms ease-out both;
+  }
+
+  /* Titre de section sidebar */
+  .gentelella-sidebar-section {
+    color: rgba(214, 224, 234, 0.45);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 14px 18px 6px;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-main-scroll {
+    padding: 1.5rem;
+  }
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.02); }
+::-webkit-scrollbar-thumb { background: rgba(42, 63, 84, 0.25); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(42, 63, 84, 0.4); }
+
+::selection {
+  background: rgba(23, 155, 166, 0.2);
+  color: #0f172a;
+}
+
+@keyframes appFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Boutique — design system (couleurs de marque : src/config/brand.ts) ─── */
+:root {
+  --shop-bg: #f5f5f3;
+  --shop-surface: #ffffff;
+  --shop-ink: #111111;
+  --shop-ink-soft: #3f3f46;
+  --shop-muted: #71717a;
+  --shop-line: #e7e5e4;
+  --shop-accent: #e8432e;
+  --shop-accent-dark: #c9331f;
+  --shop-accent-soft: #fdece9;
+  --shop-deal: #ffd43b;
+  --shop-success: #15803d;
+}
+
+@theme inline {
+  --color-shop-bg: var(--shop-bg);
+  --color-shop-surface: var(--shop-surface);
+  --color-shop-ink: var(--shop-ink);
+  --color-shop-ink-soft: var(--shop-ink-soft);
+  --color-shop-muted: var(--shop-muted);
+  --color-shop-line: var(--shop-line);
+  --color-shop-accent: var(--shop-accent);
+  --color-shop-accent-dark: var(--shop-accent-dark);
+  --color-shop-accent-soft: var(--shop-accent-soft);
+  --color-shop-deal: var(--shop-deal);
+  --color-shop-success: var(--shop-success);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes slide-up-reveal {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes kenburns-premium {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.15) translate(-2%, -1%); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.shop-reveal {
+  animation: slide-up-reveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.shop-reveal-delay-1 { animation-delay: 0.1s; }
+.shop-reveal-delay-2 { animation-delay: 0.2s; }
+.shop-reveal-delay-3 { animation-delay: 0.3s; }
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --card: #1e293b;
+  --card-foreground: #e2e8f0;
+  --popover: #1e293b;
+  --popover-foreground: #e2e8f0;
+  --sidebar: #1a2436;
+  --sidebar-foreground: #d6e0ea;
+  --sidebar-accent: #243447;
+  --sidebar-accent-foreground: #ffffff;
+  --border: #334155;
+  --input: #334155;
+}
+/*
+ * iOS zoome automatiquement sur un champ dont le texte fait moins de 16 px.
+ * Sur mobile et tablette, tous les champs font donc au moins 16 px : plus de zoom
+ * à l'ouverture du clavier (boutique et admin).
+ */
+@media (max-width: 1024px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Barre de chargement (nextjs-toploader) : juste sous la barre d'état iOS dans
+   l'app installée (à top:0 elle passait dessous). 0 ailleurs. */
+#nprogress .bar {
+  top: env(safe-area-inset-top, 0px) !important;
+}
