@@ -71,6 +71,7 @@ import {
   type OrderEvent,
 } from "../order-shared";
 import { printOrderLabels } from "../print-labels";
+import { LABEL_NOT_READY, startLabelPrint, useLabelPdf } from "@/common/components/admin/label-print";
 import { DeliveryPanel, type AlertAction } from "./delivery-panel";
 import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import { LOT_STATUS_LABELS, type LotStatus } from "@/lib/import-lots";
@@ -131,6 +132,8 @@ export default function AdminCommandeDetail() {
   const [editing, setEditing] = useState<CustomerDraft | null>(null);
   const [comment, setComment] = useState("");
   const { data: order, isLoading } = useFetchOne<Order>("admin-order", `/orders/${id}`);
+  // App installée sur iPhone : PDF de l'étiquette prêt avant l'appui (partage iOS → « Imprimer »).
+  const labelPdf = useLabelPdf(order ? [order.id] : null);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-order"] });
@@ -294,7 +297,13 @@ export default function AdminCommandeDetail() {
 
   function print() {
     setMenuOpen(false);
-    if (!printOrderLabels([order!])) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
+    startLabelPrint(
+      labelPdf,
+      () => {
+        if (!printOrderLabels([order!])) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
+      },
+      () => toastMessage(LABEL_NOT_READY, "error"),
+    );
   }
 
   function focusComment() {

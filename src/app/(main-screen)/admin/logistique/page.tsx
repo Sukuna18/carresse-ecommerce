@@ -24,6 +24,7 @@ import {
   type Tone,
 } from "@/common/components/admin/kit";
 import { printOrderLabels } from "../commandes/print-labels";
+import { LABEL_NOT_READY, startLabelPrint, useLabelPdf } from "@/common/components/admin/label-print";
 import LivreurPanel from "./LivreurPanel";
 import LotsTab from "./LotsTab";
 import { BRAND } from "@/config/brand";
@@ -139,6 +140,27 @@ export default function AdminLogistique() {
 
 /* ─── Préparation ─────────────────────────────────────────────────────────── */
 
+/** Bouton « Imprimer l'étiquette » d'une commande (app iPhone : PDF prêt avant l'appui). */
+function LabelPrintButton({ order }: { order: Order }) {
+  const labelPdf = useLabelPdf([order.id]);
+  return (
+    <Btn
+      aria-label="Imprimer l'étiquette"
+      onClick={() =>
+        startLabelPrint(
+          labelPdf,
+          () => {
+            if (!printOrderLabels([order])) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
+          },
+          () => toastMessage(LABEL_NOT_READY, "error"),
+        )
+      }
+    >
+      <Printer />
+    </Btn>
+  );
+}
+
 function PreparationTab({ orders, livreurs, onDone }: { orders: Order[]; livreurs: Livreur[]; onDone: () => void }) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [selectedLivreur, setSelectedLivreur] = useState<Record<number, string>>({});
@@ -230,14 +252,7 @@ function PreparationTab({ orders, livreurs, onDone }: { orders: Order[]; livreur
                   ))}
                 </Select>
                 <div className="flex gap-2 sm:ml-auto">
-                  <Btn
-                    aria-label="Imprimer l'étiquette"
-                    onClick={() => {
-                      if (!printOrderLabels([order])) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
-                    }}
-                  >
-                    <Printer />
-                  </Btn>
+                  <LabelPrintButton order={order} />
                   <Btn
                     variant="primary"
                     className="flex-1 sm:flex-none"

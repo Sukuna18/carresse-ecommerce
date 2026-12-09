@@ -38,6 +38,7 @@ import {
   type SimpleStatus,
 } from "./order-shared";
 import { printOrderLabels } from "./print-labels";
+import { LABEL_NOT_READY, startLabelPrint, useLabelPdf } from "@/common/components/admin/label-print";
 import { ExportOrdersButton } from "./export-button";
 import { orderLabel } from "@/lib/order-label";
 
@@ -149,6 +150,9 @@ export default function AdminCommandes() {
     selectedIds.has(order.id),
   );
   const allSelected = filtered.length > 0 && filtered.every((order) => selectedIds.has(order.id));
+  // App installée sur iPhone : le PDF des étiquettes se prépare dès l'ouverture des actions,
+  // pour que le partage iOS (« Imprimer ») s'ouvre directement depuis l'appui.
+  const labelPdf = useLabelPdf(actionsOpen && selectedOrders.length > 0 ? selectedOrders.map((order) => order.id) : null);
   const toCollect = selectedOrders.reduce((sum, order) => sum + (order.paymentStatus === "paid" || order.status === "CANCELLED" ? 0 : Number(order.total)), 0);
 
   function toggle(id: number) {
@@ -400,8 +404,14 @@ export default function AdminCommandes() {
         ) : (
           <div className="flex flex-col gap-1">
             {actionRow(Printer, "Imprimer les étiquettes", () => {
-              setActionsOpen(false);
-              if (!printOrderLabels(selectedOrders)) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
+              startLabelPrint(
+                labelPdf,
+                () => {
+                  setActionsOpen(false);
+                  if (!printOrderLabels(selectedOrders)) toastMessage("Autorise les fenêtres pop-up pour imprimer", "error");
+                },
+                () => toastMessage(LABEL_NOT_READY, "error"),
+              );
             })}
             <p className="mt-3 px-3 text-[0.74rem] font-bold uppercase tracking-[0.07em] text-[#78716C]">Marquer comme</p>
             {actionRow(Check, "Payée", () => setConfirmPaid(true))}
