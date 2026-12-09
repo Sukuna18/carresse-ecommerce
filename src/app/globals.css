@@ -270,3 +270,24 @@
 #nprogress .bar {
   top: env(safe-area-inset-top, 0px) !important;
 }
+
+/* App installée (iOS / Android) : la page commence sous la barre d'état (heure, batterie),
+   recouverte d'une bande opaque de la couleur du haut de page — plus de fondu flou.
+   Dans Safari, env(safe-area-inset-top) vaut 0 : rien ne change.
+   (Repris du starter ; bande ivoire comme l'en-tête de la boutique.) */
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--shop-bg, #ffffff);
+    z-index: 60;
+  }
+  header.sticky {
+    top: env(safe-area-inset-top, 0px);
+  }
+}

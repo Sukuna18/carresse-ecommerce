@@ -50,6 +50,9 @@ export const viewport: Viewport = {
   themeColor: BRAND.colors.background,
   width: "device-width",
   initialScale: 1,
+  // Comme nadirbeauty : l'app installée sur iOS gère elle-même la zone de la barre d'état
+  // (sinon iOS 26 dessine la page dessous, avec un fondu flou).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
