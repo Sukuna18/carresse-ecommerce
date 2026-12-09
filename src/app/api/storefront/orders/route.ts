@@ -1,4 +1,3 @@
-import { randomBytes } from "crypto";
 import { alertNewOrder } from "@/lib/admin-alerts";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
@@ -9,9 +8,8 @@ import { getShopSettings } from "@/lib/shop-settings";
 import { markCheckoutsRecovered, recordCustomer } from "@/lib/customers";
 import { orderToken, trackingPath } from "@/lib/invoice-link";
 import { sendOrderConfirmationEmail } from "@/lib/order-confirmation-email";
-import { totalWeightKg } from "@/lib/shipping";
+import { makeOrderReference, OrderError, priceOrderItems } from "@/lib/order-pricing";
 import { evaluatePromo } from "@/lib/storefront/promo";
-import { BRAND } from "@/config/brand";
 import { deliveryChargedOnline, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
@@ -52,20 +50,6 @@ const orderSchema = z.object({
     .max(50),
 });
 
-class OrderError extends Error {
-  constructor(message: string, public status = 400) {
-    super(message);
-  }
-}
-
-function makeReference() {
-  // Référence non devinable : elle sert aussi de clé d'accès au suivi (/commande/<ref>).
-  const date = new Date().toISOString().slice(2, 10).replace(/-/g, "");
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const random = Array.from(randomBytes(10), (b) => alphabet[b % alphabet.length]).join("");
-  return `CMD-${date}-${random}`;
-}
-
 export async function POST(req: NextRequest) {
   const customer = await getCustomer(req);
   const parsed = orderSchema.safeParse(await req.json().catch(() => null));
@@ -85,53 +69,14 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Prix depuis la base ────────────────────────────────────────────────
-  const ids = [...new Set(body.items.map((it) => it.productId))];
-  const products = await prisma.product.findMany({
-    where: { id: { in: ids }, disabled: false },
-    include: { options: { include: { values: true } } },
-  });
-  const byId = new Map(products.map((p) => [p.id, p]));
-
-  let lines;
+  let priced;
   try {
-    lines = body.items.map((it) => {
-      const product = byId.get(it.productId);
-      if (!product) throw new OrderError("Un produit du panier n'est plus disponible. Mettez à jour votre panier.", 409);
-
-      // Chaque choix du produit (couleur, taille…) doit être renseigné.
-      const missing = product.options.find((o) => o.values.length > 0 && !it.selectedOptions[o.name]);
-      if (missing) throw new OrderError(`Choisissez « ${missing.name} » pour ${product.name}.`);
-      // Les options choisies doivent exister sur ce produit.
-      let image = product.image;
-      for (const [name, value] of Object.entries(it.selectedOptions)) {
-        const option = product.options.find((o) => o.name === name);
-        const match = option?.values.find((v) => v.value === value);
-        if (!match) throw new OrderError(`Option « ${name} » invalide pour ${product.name}.`);
-        if (match.image) image = match.image;
-      }
-
-      return {
-        productId: product.id,
-        productName: product.name,
-        productImage: image,
-        price: Number(product.price),
-        quantity: it.quantity,
-        selectedOptions: it.selectedOptions,
-      };
-    });
+    priced = await priceOrderItems(body.items);
   } catch (e) {
     if (e instanceof OrderError) return NextResponse.json({ message: e.message }, { status: e.status });
     throw e;
   }
-
-  const subtotal = Math.round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0));
-  // Poids du colis : transport au kilo et préparation des lots (module import).
-  const shippingWeight = BRAND.modules.importLogistics
-    ? totalWeightKg(
-        body.items.map((it) => ({ weight: byId.get(it.productId)?.weight?.toString() ?? null, quantity: it.quantity })),
-        settings.defaultWeightKg,
-      )
-    : 0;
+  const { lines, subtotal, shippingWeight } = priced;
   // Livraison selon le mode de la boutique (zones à prix fixe, au kilo, ou sur WhatsApp).
   const quote = quoteDelivery(settings, body.livraison, shippingWeight);
   if (!quote) return NextResponse.json({ message: "Choisissez une option de livraison." }, { status: 400 });
@@ -164,7 +109,7 @@ export async function POST(req: NextRequest) {
 
       const created = await tx.order.create({
         data: {
-          reference: makeReference(),
+          reference: makeOrderReference(),
           status: "PENDING",
           customerId: customer?.customerId ?? null,
           prenom: body.prenom,

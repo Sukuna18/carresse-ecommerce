@@ -10,8 +10,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { format, isToday, isYesterday } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
-  ArrowRight,
+  Archive,
+  ArchiveRestore,
   Ban,
+  Bike,
   Check,
   ChevronRight,
   Copy,
@@ -28,6 +30,7 @@ import {
   Printer,
   RotateCcw,
   Send,
+  Share2,
   Trash2,
   Truck,
   type LucideIcon,
@@ -54,25 +57,44 @@ import {
   money,
 } from "@/common/components/admin/kit";
 import {
-  NEXT_STATUS,
-  NEXT_STATUS_ACTIONS,
   PAYMENT_LABELS,
-  STATUS_LABELS,
+  SIMPLE_STATUS_LABELS,
+  SIMPLE_STATUS_TONES,
+  getSimpleStatus,
+  isDeliveredUnpaid,
   paymentBadge,
-  STATUS_TONES,
   buildReceipt,
   fullAddress,
   unitsOf,
   whatsappNumber,
   type Order,
   type OrderEvent,
-  type OrderStatus,
 } from "../order-shared";
 import { printOrderLabels } from "../print-labels";
+import { DeliveryPanel, type AlertAction } from "./delivery-panel";
+import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import { LOT_STATUS_LABELS, type LotStatus } from "@/lib/import-lots";
 
 type CustomerDraft = Pick<Order, "prenom" | "nom" | "telephone" | "email" | "adresse" | "quartier" | "ville" | "notes">;
-type PatchBody = { status?: OrderStatus; customer?: CustomerDraft; paymentStatus?: "pending" | "paid"; delivery?: { paid: boolean; amount?: number | null } };
+type Action = "paid" | "unpaid" | "shipped" | "delivered" | "undelivered" | "cancel" | "restore" | "archive" | "unarchive" | AlertAction;
+type PatchBody = { action?: Action; message?: string; customer?: CustomerDraft; delivery?: { paid: boolean; amount?: number | null } };
+
+const ACTION_DONE: Record<Action, string> = {
+  paid: "Paiement marqué comme reçu",
+  unpaid: "Paiement repassé en attente",
+  shipped: "Commande en livraison",
+  delivered: "Commande livrée",
+  undelivered: "Commande remise en « non livrée »",
+  cancel: "Commande annulée",
+  restore: "Commande rétablie",
+  archive: "Commande archivée",
+  unarchive: "Commande désarchivée",
+  "alert-delay": "Alerte envoyée au client",
+  "alert-unreachable": "Alerte envoyée au client",
+  "alert-wrong-phone": "Alerte envoyée au client",
+  "alert-payment-missing": "Alerte envoyée au client",
+  "clear-alert": "Alerte levée",
+};
 
 function eventDay(date: Date) {
   if (isToday(date)) return "Aujourd'hui";
@@ -99,6 +121,9 @@ export default function AdminCommandeDetail() {
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
+  // « Payée » seulement après avoir vérifié le montant (Wave Business, Orange Money, Stripe, PayPal).
+  const [confirmPaid, setConfirmPaid] = useState(false);
+  const [showIncidents, setShowIncidents] = useState(false);
   // « Marquer la livraison payée » : fenêtre avec le montant convenu sur WhatsApp.
   const [deliveryPanel, setDeliveryPanel] = useState(false);
   const [deliveryAmount, setDeliveryAmount] = useState("");
@@ -127,11 +152,13 @@ export default function AdminCommandeDetail() {
         } else if (variables.delivery) {
           setDeliveryPanel(false);
           toastMessage(variables.delivery.paid ? "Livraison marquée payée" : "Livraison repassée en « non payée »", "success");
-        } else if (variables.paymentStatus) {
-          toastMessage(variables.paymentStatus === "paid" ? "Paiement marqué comme reçu" : "Paiement repassé en attente", "success");
-        } else if (variables.status) {
-          toastMessage(`Commande ${STATUS_LABELS[variables.status].toLowerCase()}`, "success");
+        } else if (variables.action) {
+          toastMessage(ACTION_DONE[variables.action], "success");
         }
+      },
+      onError: (error) => {
+        const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        toastMessage(message ?? "Action impossible", "error");
       },
     },
   );
@@ -195,7 +222,9 @@ export default function AdminCommandeDetail() {
   }
 
   const cancelled = order.status === "CANCELLED";
-  const next = NEXT_STATUS[order.status];
+  const delivered = order.status === "DELIVERED";
+  const simple = getSimpleStatus(order);
+  const alert = isOrderAlert(order.alertType) ? order.alertType : null;
   const units = unitsOf(order);
   const wa = whatsappNumber(order.telephone);
   const discount = Number(order.discount ?? 0);
@@ -203,13 +232,15 @@ export default function AdminCommandeDetail() {
   const shippingFee = Math.max(0, Number(order.total) - paymentFee - Number(order.subtotal) + discount);
   const shipmentStatus = order.shipment ? SHIPMENT_STATUS.find((s) => s.value === order.shipment!.status)?.label ?? order.shipment.status : null;
 
-  const setStatus = (status: OrderStatus) => patchOrder({ status });
+  const run = (action: Action, message?: string) => patchOrder({ action, message });
   const deliveryMessage = [
     `Bonjour ${order.prenom} 👋`,
     `Pour votre commande ${order.reference} (livraison ${(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()}), voici les frais de livraison : … FCFA.`,
     "Vous pouvez les régler par Wave ou Orange Money. Merci !",
   ].join("\n\n");
   const paid = order.paymentStatus === "paid";
+  // Étape suivante de la livraison, dans le menu « ⋯ » (le client la voit sur son suivi).
+  const nextStage = paid && (order.status === "PENDING" || order.status === "CONFIRMED") ? { action: "shipped" as const, label: "Mettre en livraison", icon: Bike } : null;
   const invoiceUrl = order.invoicePath && typeof window !== "undefined" ? `${window.location.origin}${order.invoicePath}` : null;
   const trackUrl = order.trackPath && typeof window !== "undefined" ? `${window.location.origin}${order.trackPath}` : null;
 
@@ -243,6 +274,20 @@ export default function AdminCommandeDetail() {
       toastMessage("Adresse copiée", "success");
     } catch {
       toastMessage("Impossible de copier", "error");
+    }
+  }
+
+  async function share() {
+    const text = buildReceipt(order!, money, invoiceUrl, trackUrl);
+    setMenuOpen(false);
+    try {
+      if (navigator.share) await navigator.share({ title: `Commande ${order!.reference}`, text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toastMessage("Récapitulatif copié", "success");
+      }
+    } catch {
+      // Partage annulé.
     }
   }
 
@@ -286,18 +331,29 @@ export default function AdminCommandeDetail() {
     else timeline.push({ day, events: [event] });
   }
 
-  const statusButtons = (block?: boolean) =>
-    next ? (
-      <Btn variant="primary" block={block} loading={saving} onClick={() => setStatus(next)}>
-        {block ? STATUS_LABELS[next] : NEXT_STATUS_ACTIONS[order.status]}
-        <ArrowRight />
-      </Btn>
-    ) : null;
+  const statusButtons = (block?: boolean) => (
+    <>
+      {!paid ? (
+        <Btn variant="green" block={block} loading={saving} onClick={() => setConfirmPaid(true)}>
+          <Check />
+          {block ? "Payée" : "Marquer comme payée"}
+        </Btn>
+      ) : null}
+      {/* La livraison seulement une fois payée (une commande non payée peut seulement être annulée). */}
+      {paid && !delivered ? (
+        <Btn variant="blue" block={block} loading={saving} onClick={() => run("delivered")}>
+          <Truck />
+          {block ? "Livrée" : "Marquer comme livrée"}
+        </Btn>
+      ) : null}
+    </>
+  );
+  const showStatusButtons = !cancelled && (!paid || !delivered);
 
   return (
     <AdminPage
       title={order.reference}
-      subtitle={`${format(new Date(order.createdAt), "d MMM yyyy 'à' HH:mm", { locale: fr })} · Boutique en ligne`}
+      subtitle={`${format(new Date(order.createdAt), "d MMM yyyy 'à' HH:mm", { locale: fr })} · ${order.source === "admin" ? "Saisie admin" : "Boutique en ligne"}`}
       back="/admin/commandes"
       actions={
         <>
@@ -321,16 +377,28 @@ export default function AdminCommandeDetail() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge tone={STATUS_TONES[order.status]}>{STATUS_LABELS[order.status]}</Badge>
+        <Badge tone={SIMPLE_STATUS_TONES[simple]}>{SIMPLE_STATUS_LABELS[simple]}</Badge>
+        {isDeliveredUnpaid(order) ? <Badge tone="amber">🟡 Non payée</Badge> : null}
+        {order.archivedAt ? <Badge tone="gray">Archivée</Badge> : null}
+        {order.status === "SHIPPED" ? <Badge tone="blue">🚚 En livraison</Badge> : null}
+        {alert ? (
+          <Badge tone="amber">
+            {ORDER_ALERT_ICONS[alert]} {ORDER_ALERT_LABELS[alert]}
+          </Badge>
+        ) : null}
         {SHIPPING_LABELS[order.livraison] ? <Badge tone="gray">{SHIPPING_LABELS[order.livraison]}</Badge> : null}
         {shipmentStatus ? <Badge tone="blue">Expédition : {shipmentStatus}</Badge> : null}
+        {paid && order.paidAt ? (
+          <span className="text-[0.8rem] text-[#78716C]">Payée le {format(new Date(order.paidAt), "d MMM à HH:mm", { locale: fr })}</span>
+        ) : null}
       </div>
 
-      {!cancelled && next ? <div className="mb-4 hidden flex-wrap gap-2 md:flex">{statusButtons()}</div> : null}
+      {showStatusButtons ? <div className="mb-4 hidden flex-wrap gap-2 md:flex">{statusButtons()}</div> : null}
 
       <TwoColumns
         main={
           <>
+            {!cancelled ? <DeliveryPanel order={order} whatsapp={wa} saving={saving} onAction={(action, message) => run(action, message)} /> : null}
             <Section
               title="Client"
               action={
@@ -345,12 +413,24 @@ export default function AdminCommandeDetail() {
               }
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-[1.02rem] font-bold">
-                  {order.prenom} {order.nom}
+                <p className="flex min-w-0 items-center gap-2 text-[1.02rem] font-bold">
+                  <span className="truncate">
+                    {order.prenom} {order.nom}
+                  </span>
+                  {order.customerIncidents ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowIncidents(true)}
+                      title="Voir les incidents : client injoignable ou numéro incorrect"
+                      className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[0.7rem] font-extrabold text-[#92400E] underline-offset-2 hover:underline"
+                    >
+                      ⚠️ {order.customerIncidents} incident{order.customerIncidents > 1 ? "s" : ""}
+                    </button>
+                  ) : null}
                 </p>
                 {order.customerOrdersCount ? (
                   <Link
-                    href={`/admin/clients?q=${encodeURIComponent(order.email)}`}
+                    href={`/admin/clients?q=${encodeURIComponent(order.telephone || order.email)}`}
                     className="flex shrink-0 items-center gap-0.5 text-[0.86rem] font-semibold text-[#57534E]"
                   >
                     {order.customerOrdersCount} commande{order.customerOrdersCount > 1 ? "s" : ""}
@@ -521,8 +601,8 @@ export default function AdminCommandeDetail() {
                 </div>
               ) : (
                 <p className="text-[0.88rem] text-[#78716C]">
-                  {order.status === "PENDING"
-                    ? "Confirme la commande pour pouvoir préparer le colis."
+                  {!paid
+                    ? "Marque la commande payée pour pouvoir préparer le colis."
                     : cancelled
                       ? "Commande annulée."
                       : "Pas encore préparée : elle apparaît dans Logistique › Préparation."}
@@ -603,7 +683,7 @@ export default function AdminCommandeDetail() {
                   variant={order.paymentDeclaredAt ? "primary" : "secondary"}
                   block
                   loading={saving}
-                  onClick={() => patchOrder({ paymentStatus: "paid" })}
+                  onClick={() => setConfirmPaid(true)}
                 >
                   <Check />
                   Marquer comme payée
@@ -639,13 +719,18 @@ export default function AdminCommandeDetail() {
               {paid ? (
                 <p className="mt-2 text-[0.78rem] text-[#78716C]">
                   Payée{order.paidAt ? ` le ${format(new Date(order.paidAt), "d MMM à HH:mm", { locale: fr })}` : ""} ·{" "}
-                  <button type="button" className="underline" onClick={() => patchOrder({ paymentStatus: "pending" })}>
+                  <button type="button" className="underline" onClick={() => run("unpaid")}>
                     annuler
                   </button>
                 </p>
               ) : null}
+              {delivered ? (
+                <Btn className="mt-3" block loading={saving} onClick={() => run("undelivered")}>
+                  Remettre en non livrée
+                </Btn>
+              ) : null}
               {cancelled ? (
-                <Btn className="mt-3" variant="primary" block loading={saving} onClick={() => setStatus("PENDING")}>
+                <Btn className="mt-3" variant="primary" block loading={saving} onClick={() => run("restore")}>
                   <RotateCcw />
                   Rétablir la commande
                 </Btn>
@@ -714,7 +799,89 @@ export default function AdminCommandeDetail() {
         }
       />
 
-      {!cancelled && next ? <MobileActionBar>{statusButtons(true)}</MobileActionBar> : null}
+      {showStatusButtons ? <MobileActionBar>{statusButtons(true)}</MobileActionBar> : null}
+
+      {/* Payée : vérifier d'abord le montant reçu */}
+      <Panel
+        open={confirmPaid}
+        onClose={() => setConfirmPaid(false)}
+        title="💰 Paiement reçu ?"
+        footer={
+          <>
+            <Btn block onClick={() => setConfirmPaid(false)}>
+              ✖ Pas encore
+            </Btn>
+            <Btn
+              block
+              variant="green"
+              loading={saving}
+              onClick={() => {
+                setConfirmPaid(false);
+                run("paid");
+              }}
+            >
+              ✓ Oui, reçu
+            </Btn>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 text-[0.95rem] text-[#1C1917]">
+          <p>
+            As-tu bien reçu ce montant{" "}
+            {order.paiement === "card" ? "sur Stripe" : order.paiement === "paypal" ? "sur PayPal" : <>dans ton compte <strong>{order.paiement === "orange_money" ? "Orange Money" : "Wave Business"}</strong></>} ?
+          </p>
+          <p className="rounded-xl bg-[#F0FDF4] px-4 py-3 text-center text-[1.6rem] font-extrabold text-[#047857]">{money(order.total)}</p>
+          {order.paymentProofRef ? (
+            <p className="text-[0.9rem]">
+              Référence donnée par le client : <strong>{order.paymentProofRef}</strong>
+            </p>
+          ) : null}
+          {order.paymentProofUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- image privée servie déchiffrée par l'API admin
+            <img src={`/api/orders/${order.id}/proof`} alt="Reçu de paiement du client" className="max-h-60 w-full rounded-lg border bg-white object-contain" />
+          ) : (
+            <p className="text-[0.86rem] text-[#92400E]">Pas de capture envoyée sur le site : vérifie dans {order.paiement === "orange_money" ? "Orange Money" : "Wave"} (et sur WhatsApp).</p>
+          )}
+          <p className="text-[0.82rem] text-[#78716C]">
+            Ne te fie pas seulement à la capture : vérifie que le paiement apparaît bien. La facture part ensuite par e-mail au client.
+          </p>
+        </div>
+      </Panel>
+
+      {/* Incidents : injoignable / numéro incorrect, sur toutes ses commandes */}
+      <Panel open={showIncidents} onClose={() => setShowIncidents(false)} title="⚠️ Incidents de ce client">
+        <div className="flex flex-col gap-3">
+          <p className="text-[0.86rem] text-[#57534E]">
+            Les fois où il a été signalé « Client injoignable » ou « Numéro incorrect », sur toutes ses commandes. À vérifier avant
+            d&apos;expédier.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {(order.customerIncidentList ?? []).map((incident) => {
+              const current = incident.order.id === order.id;
+              return (
+                <li key={incident.id} className="rounded-xl border border-[#ECE7E3] bg-white px-3 py-2.5">
+                  <p className="text-[0.9rem] font-semibold text-[#1C1917]">{incident.message}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.78rem] text-[#78716C]">
+                    {format(new Date(incident.createdAt), "d MMM yyyy 'à' HH:mm", { locale: fr })}
+                    <span>·</span>
+                    {current || !incident.order.id ? (
+                      <span className="font-semibold">Cette commande</span>
+                    ) : (
+                      <Link
+                        href={`/admin/commandes/${incident.order.id}`}
+                        onClick={() => setShowIncidents(false)}
+                        className="font-semibold text-[#1C1917] underline underline-offset-2"
+                      >
+                        Commande {incident.order.reference}
+                      </Link>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </Panel>
 
       {/* Actions "⋯" */}
       <Panel
@@ -731,7 +898,7 @@ export default function AdminCommandeDetail() {
                 Retour
               </Btn>
               {confirm === "cancel" ? (
-                <Btn block variant="primary" loading={saving} onClick={() => setStatus("CANCELLED")}>
+                <Btn block variant="primary" loading={saving} onClick={() => run("cancel")}>
                   Oui, annuler
                 </Btn>
               ) : (
@@ -745,7 +912,8 @@ export default function AdminCommandeDetail() {
       >
         {confirm === "cancel" ? (
           <p className="text-[0.95rem] text-[#57534E]">
-            La commande {order.reference} de {order.prenom} {order.nom} passera en « Annulée ». Tu pourras la rétablir ensuite.
+            La commande {order.reference} de {order.prenom} {order.nom} passera en « Annulée » (son code promo est libéré).
+            {paid ? " Elle est payée : pense à rembourser le client." : ""} Tu pourras la rétablir ensuite.
           </p>
         ) : confirm === "delete" ? (
           <p className="text-[0.95rem] text-[#57534E]">
@@ -753,15 +921,14 @@ export default function AdminCommandeDetail() {
           </p>
         ) : (
           <div className="flex flex-col gap-1">
+            {nextStage ? menuRow(nextStage.icon, nextStage.label, () => run(nextStage.action)) : null}
             {menuRow(Pencil, "Modifier les infos client", () => {
               setMenuOpen(false);
               setEditing(draftOf(order));
             })}
             {menuRow(MessageSquarePlus, "Ajouter un commentaire", focusComment)}
             {menuRow(Printer, "Imprimer l'étiquette", print)}
-            {paid ? menuRow(FileText, "Facture PDF", openInvoice) : null}
-            {paid && order.email ? menuRow(Mail, "Envoyer la facture par e-mail", emailInvoice) : null}
-            {paid ? menuRow(Send, "Envoyer la facture par WhatsApp", whatsappInvoice) : null}
+            {menuRow(Share2, "Partager", share)}
             {!cancelled && !order.deliveryPaid
               ? menuRow(Truck, "Marquer la livraison payée", () => {
                   setMenuOpen(false);
@@ -773,10 +940,20 @@ export default function AdminCommandeDetail() {
               setMenuOpen(false);
               window.open(order.trackPath ?? `/commande/${encodeURIComponent(order.reference)}`, "_blank", "noopener,noreferrer");
             })}
-            {!cancelled && order.status !== "PENDING" ? menuRow(RotateCcw, "Remettre en attente", () => setStatus("PENDING")) : null}
+            {order.archivedAt ? menuRow(ArchiveRestore, "Désarchiver", () => run("unarchive")) : menuRow(Archive, "Archiver", () => run("archive"))}
+            <p className="mt-3 px-3 text-[0.74rem] font-bold uppercase tracking-[0.07em] text-[#78716C]">Facture et reçu</p>
+            {paid ? (
+              <>
+                {menuRow(FileText, "Facture PDF", openInvoice)}
+                {order.email ? menuRow(Mail, emailReady ? "Envoyer la facture par e-mail" : "Envoyer le reçu par e-mail", emailInvoice) : null}
+                {menuRow(Send, "Envoyer le reçu par WhatsApp", whatsappInvoice)}
+              </>
+            ) : (
+              <p className="px-3 pb-1 text-[0.84rem] text-[#78716C]">Disponibles une fois la commande payée.</p>
+            )}
             <div className="my-2 h-px bg-[#ECE7E3]" />
             {cancelled
-              ? menuRow(RotateCcw, "Rétablir la commande", () => setStatus("PENDING"))
+              ? menuRow(RotateCcw, "Rétablir la commande", () => run("restore"))
               : menuRow(Ban, "Annuler la commande", () => setConfirm("cancel"), true)}
             {menuRow(Trash2, "Supprimer la commande", () => setConfirm("delete"), true)}
           </div>

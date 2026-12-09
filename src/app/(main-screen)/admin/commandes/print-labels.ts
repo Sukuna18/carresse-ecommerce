@@ -1,5 +1,4 @@
 import { BRAND } from "@/config/brand";
-import QRCode from "qrcode";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { fullAddress, type Order } from "./order-shared";
@@ -21,9 +20,7 @@ function paymentBlock(order: Order) {
   return `<div class="pay due">NON PAYÉ</div>`;
 }
 
-async function labelHtml(order: Order, origin: string) {
-  const trackUrl = `${origin}/commande/${encodeURIComponent(order.reference)}`;
-  const qr = await QRCode.toDataURL(trackUrl, { margin: 0, width: 220, errorCorrectionLevel: "M" });
+function labelHtml(order: Order) {
   const mode = SHIPPING_LABELS[order.livraison] ?? order.livraison;
   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const shown = order.items.slice(0, MAX_ITEMS);
@@ -62,10 +59,6 @@ async function labelHtml(order: Order, origin: string) {
         <div class="date">${escapeHtml(format(new Date(order.createdAt), "d MMM yyyy", { locale: fr }))}</div>
         ${paymentBlock(order)}
       </div>
-      <div class="qr">
-        <img src="${qr}" alt="" />
-        <div>Suivi</div>
-      </div>
     </footer>
   </section>`;
 }
@@ -103,14 +96,12 @@ const STYLES = `
   .pay.paid { background: #d1fae5; color: #065f46; }
   .pay.due { background: #fef3c7; color: #92400e; }
   .pay.cash { background: #111; color: #fff; display: flex; justify-content: space-between; gap: 2mm; }
-  .qr { width: 27mm; text-align: center; font-size: 7pt; font-weight: 700; letter-spacing: .1em; color: #78716c; }
-  .qr img { width: 27mm; height: 27mm; display: block; margin-bottom: 1mm; }
   @media print { body { background: #fff; } .label { margin: 0; border-radius: 0; } }
 `;
 
 /** Document HTML complet des étiquettes (sans lancement de l'impression). */
-export async function labelsDocument(orders: Order[], origin: string, autoPrint = false) {
-  const labels = await Promise.all(orders.map((order) => labelHtml(order, origin)));
+export async function labelsDocument(orders: Order[], autoPrint = false) {
+  const labels = orders.map(labelHtml);
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes (${orders.length})</title>
     <style>${STYLES}</style></head><body>${labels.join("")}${
       autoPrint ? "<script>window.onload=function(){setTimeout(function(){window.print()},150)}</script>" : ""
@@ -124,7 +115,7 @@ export function printOrderLabels(orders: Order[]) {
   if (!win) return false;
   win.document.write(`<!doctype html><title>Étiquettes</title><p style="font-family:system-ui;padding:24px">Préparation des étiquettes…</p>`);
 
-  labelsDocument(orders, window.location.origin, true)
+  labelsDocument(orders, true)
     .then((html) => {
       win.document.open();
       win.document.write(html);

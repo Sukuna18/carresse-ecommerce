@@ -55,7 +55,7 @@ const MORE_NAV: NavItem[] = [
   { href: "/admin/reglages", label: "Réglages", icon: Settings },
 ];
 
-type OrderLite = { status: string };
+type OrderLite = { status: string; archivedAt?: string | null };
 
 function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -72,7 +72,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   // Même clé + URL que la page Commandes : le cache est partagé. Rechargé toutes les 30 s
   // (seulement quand l'admin est à l'écran) : une nouvelle commande apparaît sans recharger.
   const { data: ordersData } = useFetch<OrderLite>("admin-orders", "/orders", true, { refetchInterval: 30_000 });
-  const pendingCount = (ordersData?.results ?? []).filter((o) => o.status === "PENDING").length;
+  const pendingCount = (ordersData?.results ?? []).filter((o) => o.status === "PENDING" && !o.archivedAt).length;
   const queryClient = useQueryClient();
 
   // Notification reçue (nouvelle commande, paiement…) : on recharge sans attendre les 30 s.

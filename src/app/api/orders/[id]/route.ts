@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse, after } from "next/server";
-import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
+import { applyOrderAction, ALERT_LOG_ACTION, ORDER_ACTIONS, type OrderAction } from "@/lib/order-admin";
+import { INCIDENT_ALERTS } from "@/lib/delivery-alerts";
+import { orderIdsByPhone, phoneTail } from "@/lib/order-phone";
 import { getOrderEvents, ORDER_STATUS_LABELS, statusMessage } from "../order-events";
 import { invoicePath, trackingPath } from "@/lib/invoice-link";
 
@@ -10,7 +12,7 @@ const customerSchema = z.object({
   prenom: z.string().trim().min(1),
   nom: z.string().trim().min(1),
   telephone: z.string().trim().min(1),
-  email: z.string().trim().email(),
+  email: z.string().trim().email().or(z.literal("")),
   adresse: z.string().trim().min(1),
   quartier: z.string().trim().nullable().optional(),
   ville: z.string().trim().min(1),
@@ -18,6 +20,11 @@ const customerSchema = z.object({
 });
 
 const patchSchema = z.object({
+  /** Action de la fiche (payée, livrée, archiver, alerte…), mêmes règles que les actions groupées. */
+  action: z.enum(ORDER_ACTIONS).optional(),
+  /** Mot pour le client avec une alerte. */
+  message: z.string().max(200).nullish(),
+  /** Ancien format : converti en action quand il y en a une (annuler, rétablir, livrer…). */
   status: z.enum(["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]).optional(),
   customer: customerSchema.optional(),
   /** Paiement vérifié sur Wave (ou annulation d'une validation erronée). */
@@ -38,15 +45,38 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (!order) return NextResponse.json({ message: "Commande introuvable" }, { status: 404 });
 
-  const [events, customerOrdersCount] = await Promise.all([
+  // Ses commandes : même e-mail ou même numéro.
+  const tail = phoneTail(order.telephone);
+  const samePhone = tail.length >= 8 ? await orderIdsByPhone(tail) : [];
+  const sameCustomer = [
+    ...(order.email ? [{ email: { equals: order.email, mode: "insensitive" as const } }] : []),
+    ...(samePhone.length ? [{ id: { in: samePhone } }] : []),
+  ];
+  const siblings = sameCustomer.length
+    ? await prisma.order.findMany({ where: { OR: sameCustomer }, select: { id: true, reference: true } })
+    : [{ id: order.id, reference: order.reference }];
+  const [events, incidents] = await Promise.all([
     getOrderEvents(order),
-    prisma.order.count({ where: { email: { equals: order.email, mode: "insensitive" } } }),
+    // Incidents : signalée « injoignable » ou « numéro incorrect », sur toutes ses commandes.
+    prisma.auditLog.findMany({
+      where: { entite: "Order", entiteId: { in: siblings.map((o) => o.id) }, action: { in: INCIDENT_ALERTS.map((a) => ALERT_LOG_ACTION[a]) } },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
   ]);
+  const refs = new Map(siblings.map((o) => [o.id, o.reference]));
 
   return NextResponse.json({
     ...order,
     events,
-    customerOrdersCount,
+    customerOrdersCount: siblings.length,
+    customerIncidents: incidents.length,
+    customerIncidentList: incidents.map((log) => ({
+      id: log.id,
+      message: log.details ?? log.action,
+      createdAt: log.createdAt,
+      order: { id: log.entiteId, reference: refs.get(log.entiteId ?? 0) ?? "" },
+    })),
     // Lien signé vers la facture, à partager au client (WhatsApp / e-mail).
     invoicePath: order.paymentStatus === "paid" ? invoicePath(order.id) : null,
     // Lien de suivi signé, à partager au client.
@@ -59,48 +89,53 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!user) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
 
   const { id } = await params;
+  const orderId = parseInt(id);
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success || (!parsed.data.status && !parsed.data.customer && !parsed.data.paymentStatus && !parsed.data.delivery)) {
-    return NextResponse.json({ message: "Statut, paiement ou informations client requis" }, { status: 400 });
-  }
-  const { status, customer, paymentStatus, delivery } = parsed.data;
+  if (!parsed.success) return NextResponse.json({ message: "Action, paiement ou informations client requis" }, { status: 400 });
+  const { status, customer, paymentStatus, delivery, message } = parsed.data;
 
-  const existing = await prisma.order.findUnique({ where: { id: parseInt(id) } });
+  const existing = await prisma.order.findUnique({ where: { id: orderId } });
   if (!existing) return NextResponse.json({ message: "Commande introuvable" }, { status: 404 });
 
-  const updated = await prisma.order.update({
-    where: { id: parseInt(id) },
-    data: {
-      ...(status && { status }),
-      ...(paymentStatus && { paymentStatus, paidAt: paymentStatus === "paid" ? new Date() : null }),
-      ...(delivery && {
-        deliveryPaid: delivery.paid,
-        deliveryPaidAt: delivery.paid ? new Date() : null,
-        deliveryAmount: delivery.paid ? (delivery.amount ?? null) : null,
-      }),
-      ...(customer && {
-        ...customer,
-        quartier: customer.quartier || null,
-        notes: customer.notes || null,
-      }),
-    },
-    include: { items: true },
-  });
-
-  if (status && status !== existing.status) {
-    await prisma.auditLog.create({ data: { action: "STATUS", entite: "Order", entiteId: updated.id, details: statusMessage(status) } });
+  // Ancien format → action (paiement, annulation, rétablissement, livraison).
+  let action: OrderAction | undefined = parsed.data.action;
+  let rawStatus: "PENDING" | "CONFIRMED" | undefined;
+  if (!action && paymentStatus) action = paymentStatus === "paid" ? "paid" : "unpaid";
+  if (!action && status && status !== existing.status) {
+    if (status === "CANCELLED") action = "cancel";
+    else if (existing.status === "CANCELLED") action = "restore";
+    else if (status === "SHIPPED") action = "shipped";
+    else if (status === "DELIVERED") action = "delivered";
+    else if (existing.status === "DELIVERED") action = "undelivered";
+    else rawStatus = status;
   }
-  if (paymentStatus && paymentStatus !== existing.paymentStatus) {
-    await prisma.auditLog.create({
+  if (!action && !rawStatus && !customer && !delivery && !status) {
+    return NextResponse.json({ message: "Action, paiement ou informations client requis" }, { status: 400 });
+  }
+
+  if (action) {
+    const result = await applyOrderAction(orderId, action, { author: user.prenom || null, message });
+    if (typeof result === "string") return NextResponse.json({ message: result }, { status: 409 });
+  }
+
+  if (rawStatus) {
+    // Remise en attente / confirmée à la main (étapes d'import).
+    const done = await prisma.order.updateMany({ where: { id: orderId, status: { notIn: ["CANCELLED", rawStatus] } }, data: { status: rawStatus } });
+    if (done.count === 1) await prisma.auditLog.create({ data: { action: "STATUS", entite: "Order", entiteId: orderId, details: statusMessage(rawStatus) } });
+  }
+
+  if (delivery || customer) {
+    await prisma.order.update({
+      where: { id: orderId },
       data: {
-        action: "PAYMENT",
-        entite: "Order",
-        entiteId: updated.id,
-        details: paymentStatus === "paid" ? "Paiement vérifié et marqué comme reçu" : "Paiement repassé en attente",
+        ...(delivery && {
+          deliveryPaid: delivery.paid,
+          deliveryPaidAt: delivery.paid ? new Date() : null,
+          deliveryAmount: delivery.paid ? (delivery.amount ?? null) : null,
+        }),
+        ...(customer && { ...customer, quartier: customer.quartier || null, notes: customer.notes || null }),
       },
     });
-    // Paiement reçu : facture envoyée au client (ou rappel dans l'historique sans e-mail configuré).
-    if (paymentStatus === "paid") after(() => sendInvoiceAfterPayment(updated.id));
   }
   if (delivery) {
     const amount = delivery.amount ? ` (${new Intl.NumberFormat("fr-FR").format(delivery.amount)} FCFA)` : "";
@@ -108,15 +143,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data: {
         action: "DELIVERY",
         entite: "Order",
-        entiteId: updated.id,
+        entiteId: orderId,
         details: delivery.paid ? `Livraison payée sur WhatsApp${amount}` : "Livraison repassée en « non payée »",
       },
     });
   }
   if (customer) {
-    await prisma.auditLog.create({ data: { action: "UPDATE", entite: "Order", entiteId: updated.id, details: "Informations client modifiées" } });
+    await prisma.auditLog.create({ data: { action: "UPDATE", entite: "Order", entiteId: orderId, details: "Informations client modifiées" } });
   }
-  return NextResponse.json({ ...updated, statusLabel: ORDER_STATUS_LABELS[updated.status] });
+
+  const updated = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
+  return NextResponse.json({ ...updated, statusLabel: ORDER_STATUS_LABELS[updated!.status] });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

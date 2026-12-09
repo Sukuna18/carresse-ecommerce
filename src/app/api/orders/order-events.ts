@@ -18,6 +18,8 @@ const SHIPMENT_LABELS: Record<string, string> = {
   returned: "Colis retourné",
 };
 
+const STATUS_ACTIONS = new Set(["STATUS", "PAYMENT", "ARCHIVE"]);
+
 export type OrderEvent = {
   id: string;
   type: "comment" | "status" | "shipment" | "created" | "update";
@@ -26,7 +28,7 @@ export type OrderEvent = {
 };
 
 /** Historique d'une commande : journal d'audit + événements d'expédition + création. */
-export async function getOrderEvents(order: { id: number; createdAt: Date; shipment?: { id: number } | null }) {
+export async function getOrderEvents(order: { id: number; createdAt: Date; source?: string | null; shipment?: { id: number } | null }) {
   const [logs, shipmentEvents] = await Promise.all([
     prisma.auditLog.findMany({ where: { entite: "Order", entiteId: order.id }, orderBy: { createdAt: "desc" } }),
     order.shipment
@@ -37,7 +39,11 @@ export async function getOrderEvents(order: { id: number; createdAt: Date; shipm
   const events: OrderEvent[] = [
     ...logs.map((log) => ({
       id: `log-${log.id}`,
-      type: (log.action === "COMMENT" ? "comment" : log.action === "STATUS" || log.details?.startsWith("Statut") ? "status" : "update") as OrderEvent["type"],
+      type: (log.action === "COMMENT"
+        ? "comment"
+        : STATUS_ACTIONS.has(log.action) || log.action.startsWith("ALERT") || log.details?.startsWith("Statut")
+          ? "status"
+          : "update") as OrderEvent["type"],
       message: log.details ?? log.action,
       createdAt: log.createdAt,
     })),
@@ -47,7 +53,12 @@ export async function getOrderEvents(order: { id: number; createdAt: Date; shipm
       message: [SHIPMENT_LABELS[event.status] ?? event.status, event.location].filter(Boolean).join(" · "),
       createdAt: event.createdAt,
     })),
-    { id: "created", type: "created", message: "Commande passée sur la boutique en ligne", createdAt: order.createdAt },
+    {
+      id: "created",
+      type: "created",
+      message: order.source === "admin" ? "Commande saisie par l'admin (téléphone / boutique)" : "Commande passée sur la boutique en ligne",
+      createdAt: order.createdAt,
+    },
   ];
 
   return events.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());

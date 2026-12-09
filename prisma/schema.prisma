@@ -265,10 +265,19 @@ model Order {
   total          Decimal      @db.Decimal(10, 2)
   /// Frais du moyen de paiement (PayPal), compris dans le total.
   paymentFee     Decimal      @default(0) @db.Decimal(10, 2)
+  /// Archivée par l'admin : sortie des listes courantes, retrouvée par la recherche.
+  archivedAt     DateTime?
+  /// Alerte affichée au client sur son suivi : "delay" | "unreachable" | "wrong_phone" | "payment_missing".
+  alertType      String?
+  alertMessage   String?
+  alertAt        DateTime?
+  /// "admin" : saisie par l'admin (commande par téléphone / en boutique).
+  source         String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   @@index([lotId])
+  @@index([archivedAt])
   items     OrderItem[]
   shipment  Shipment?
   customer  Customer?    @relation(fields: [customerId], references: [id])

@@ -54,9 +54,20 @@ export type Order = {
   paymentFee?: number | string;
   total: number | string;
   createdAt: string;
+  /** Archivée : hors des listes courantes, retrouvée par la recherche. */
+  archivedAt?: string | null;
+  /** Alerte visible par le client sur son suivi. */
+  alertType?: string | null;
+  alertMessage?: string | null;
+  alertAt?: string | null;
+  /** "admin" : saisie par l'admin (téléphone / boutique). */
+  source?: string | null;
   items: OrderItem[];
   events?: OrderEvent[];
   customerOrdersCount?: number;
+  /** Fois où le client a été signalé injoignable / numéro incorrect, sur toutes ses commandes. */
+  customerIncidents?: number;
+  customerIncidentList?: { id: number; message: string; createdAt: string; order: { id: number | null; reference: string } }[];
   lotId?: number | null;
   lot?: { id: number; name: string; mode: string; status: string; eta: string | null; departedAt: string | null; arrivedAt: string | null } | null;
   /** Lien signé vers la facture PDF (commande payée uniquement). */
@@ -184,4 +195,79 @@ export function paymentBadge(order: Pick<Order, "paiement" | "paymentStatus" | "
   if (order.paiement !== "wave" && order.paiement !== "orange_money") return null;
   if (order.paymentDeclaredAt) return { label: "Paiement à vérifier", tone: "blue" };
   return { label: `${order.paiement === "wave" ? "Wave" : "Orange Money"} non payé`, tone: "gray" };
+}
+
+/* ─── Statuts simplifiés (comme nadirbeauty) ─────────────────────────────── */
+
+export type SimpleStatus = "unpaid" | "paid" | "delivered" | "cancelled";
+
+export function getSimpleStatus(order: Pick<Order, "status" | "paymentStatus">): SimpleStatus {
+  if (order.status === "CANCELLED") return "cancelled";
+  if (order.status === "DELIVERED") return "delivered";
+  return order.paymentStatus === "paid" ? "paid" : "unpaid";
+}
+
+/** Livrée sans paiement confirmé. */
+export function isDeliveredUnpaid(order: Pick<Order, "status" | "paymentStatus">) {
+  return order.status === "DELIVERED" && order.paymentStatus !== "paid";
+}
+
+/** Icône d'abord : reconnaissable sans lire (la même partout dans l'admin). */
+export const SIMPLE_STATUS_LABELS: Record<SimpleStatus, string> = {
+  unpaid: "🟡 Non payée",
+  paid: "📦 Payée · à livrer",
+  delivered: "✅ Livrée",
+  cancelled: "❌ Annulée",
+};
+
+export const SIMPLE_STATUS_TONES: Record<SimpleStatus, Tone> = {
+  unpaid: "amber",
+  paid: "green",
+  delivered: "blue",
+  cancelled: "red",
+};
+
+/** Non payée avec une capture de paiement à vérifier. */
+export function needsProofCheck(order: Pick<Order, "status" | "paymentStatus" | "paymentDeclaredAt">) {
+  return Boolean(order.paymentDeclaredAt) && order.paymentStatus !== "paid" && order.status !== "CANCELLED";
+}
+
+/** Non payée depuis plus d'un jour sans capture : probablement abandonnée. */
+export function isStaleUnpaid(order: Pick<Order, "status" | "paymentStatus" | "paymentDeclaredAt" | "createdAt">) {
+  return (
+    order.paymentStatus !== "paid" &&
+    !order.paymentDeclaredAt &&
+    (order.status === "PENDING" || order.status === "CONFIRMED") &&
+    Date.now() - new Date(order.createdAt).getTime() > 24 * 60 * 60 * 1000
+  );
+}
+
+/** Les 9 derniers chiffres : le même numéro quel que soit son format. */
+export function phoneKey(phone: string) {
+  return phone.replace(/\D/g, "").slice(-9);
+}
+
+/**
+ * Doublons probables : même numéro, non payées, passées à moins de 48 h d'intervalle
+ * (le client a recommencé sa commande). Renvoie les ids concernés.
+ */
+export function findDuplicates(orders: Pick<Order, "id" | "telephone" | "status" | "paymentStatus" | "createdAt">[]) {
+  const byPhone = new Map<string, { id: number; at: number }[]>();
+  for (const order of orders) {
+    if (order.status === "CANCELLED" || order.paymentStatus === "paid") continue;
+    const key = phoneKey(order.telephone);
+    if (key.length < 8) continue;
+    const list = byPhone.get(key) ?? [];
+    list.push({ id: order.id, at: new Date(order.createdAt).getTime() });
+    byPhone.set(key, list);
+  }
+  const duplicates = new Set<number>();
+  for (const list of byPhone.values()) {
+    for (const a of list) {
+      for (const b of list) {
+        if (a.id !== b.id && Math.abs(a.at - b.at) < 48 * 60 * 60 * 1000) duplicates.add(a.id);
+      }
+    }
+  }
+  return duplicates;
 }

@@ -14,6 +14,40 @@ import { MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod, type P
 import { paymentFeeFor } from "@/lib/payment-fees";
 import { ContentLoader } from "@/common/components/ui/content-loader";
 import OrderStatusSteps, { orderStateLabel, type TrackedLot } from "./OrderStatusSteps";
+import { isOrderAlert, ORDER_ALERT_CUSTOMER, ORDER_ALERT_ICONS } from "@/lib/delivery-alerts";
+import { shopWhatsappUrl } from "@/lib/shop-info";
+
+/** Reçu de paiement envoyé et en cours de vérification (sauf si la boutique ne trouve pas le paiement). */
+function proofPending(order: Order) {
+  return Boolean(order.paymentDeclaredAt) && order.alertType !== "payment_missing";
+}
+
+/** Alerte de la boutique, en tête du suivi. */
+function OrderAlertBanner({ order }: { order: Order }) {
+  const alert = order.alertType;
+  if (!isOrderAlert(alert) || order.status === "CANCELLED" || order.status === "DELIVERED") return null;
+  const content = ORDER_ALERT_CUSTOMER[alert];
+  return (
+    <section role="status" className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+      <p className="flex items-center gap-2 text-base font-bold text-amber-900">
+        <span aria-hidden>{ORDER_ALERT_ICONS[alert]}</span>
+        {content.title}
+      </p>
+      <p className="mt-1 text-sm text-amber-900/90">{content.text}</p>
+      {order.alertMessage ? <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-sm text-amber-950">« {order.alertMessage} »</p> : null}
+      {alert !== "delay" ? (
+        <a
+          href={shopWhatsappUrl(`Bonjour, au sujet de ma commande ${order.reference}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#25D366] px-4 text-sm font-bold text-white"
+        >
+          Nous écrire sur WhatsApp
+        </a>
+      ) : null}
+    </section>
+  );
+}
 
 interface OrderItem {
   id: number;
@@ -41,6 +75,9 @@ interface Order {
   lot: TrackedLot;
   paymentDeclaredAt: string | null;
   hasPaymentProof: boolean;
+  /** Alerte signalée par la boutique (retard, injoignable, numéro incorrect, paiement non reçu). */
+  alertType?: string | null;
+  alertMessage?: string | null;
   /** « full » avec le lien signé ou pour le client connecté propriétaire. */
   access: "full" | "limited";
   subtotal: string;
@@ -134,7 +171,7 @@ function ManualStatus({ order, token, onSent }: { order: Order; token: string | 
   if (order.paymentStatus === "paid") {
     return <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement {label} reçu</p>;
   }
-  if (order.paymentDeclaredAt) {
+  if (proofPending(order)) {
     return (
       <p className="mb-4 rounded-xl px-3 py-2 text-sm font-semibold" style={{ background: MANUAL_THEME[method].soft, color: MANUAL_THEME[method].dark }}>
         Preuve reçue — paiement en cours de vérification
@@ -190,6 +227,7 @@ export default function OrderTrackingContent({
   if (isLoading || !order) return <ContentLoader />;
   const refresh = () => queryClient.invalidateQueries({ queryKey: [`order-${orderId}`] });
   // Paiement encore à faire, sans reçu en attente de vérification : le moyen peut changer.
+  // Un reçu déjà envoyé (même signalé « paiement non reçu ») : on renvoie un reçu du même moyen, sans changer.
   const canSwitch = order.access === "full" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt;
   const available = settings?.paymentMethods ?? [];
   const method: string = canSwitch && payWith ? payWith : order.paiement;
@@ -199,7 +237,7 @@ export default function OrderTrackingContent({
   const amount = method === order.paiement ? Number(order.total) : base + paymentFeeFor(fees, method, base);
   const shown = method === order.paiement ? order : { ...order, paiement: method, total: String(amount), paymentFee: String(amount - base) };
   const manualPending =
-    isManualMethod(method) && order.paymentStatus !== "paid" && !order.paymentDeclaredAt && order.status !== "CANCELLED";
+    isManualMethod(method) && order.paymentStatus !== "paid" && !proofPending(order) && order.status !== "CANCELLED";
   const switchButtons = canSwitch
     ? available.filter((m) => m !== method).map((m) => (
         <button
@@ -232,7 +270,9 @@ export default function OrderTrackingContent({
         </p>
       </div>
 
-      {method === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt ? (
+      <OrderAlertBanner order={order} />
+
+      {method === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !proofPending(order) ? (
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
           <h2 className="mb-3 text-base font-bold text-shop-ink">💳 Paiement par carte</h2>
           {amountNote}

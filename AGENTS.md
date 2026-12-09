@@ -139,6 +139,20 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 
 `quoteDelivery()` est la seule source du prix de livraison.
 
+### Commandes côté admin (`src/lib/order-admin.ts`, comme nadirbeauty)
+
+- **Une seule fonction, `applyOrderAction()`**, pour la fiche et les actions groupées : payée /
+  non payée / en livraison / livrée / non livrée / annuler (code promo libéré) / rétablir /
+  archiver / alertes client (retard, injoignable, mauvais numéro, paiement non reçu). Chaque
+  changement est gardé en base (double clic, deux admins). « Payée » envoie la facture
+  (`sendInvoiceAfterPayment`) : ne l'appelle nulle part ailleurs côté admin.
+- Les prix d'une commande viennent de `priceOrderItems()` (`src/lib/order-pricing.ts`), pour la
+  vitrine comme pour « Nouvelle commande » (`/api/orders/new`). Livraison via `quoteDelivery()`,
+  frais PayPal via `paymentFeeFor()` — jamais sur une commande saisie « déjà payée ».
+- Alertes : visibles sur le suivi du client, envoyées par e-mail si l'envoi est configuré
+  (`src/lib/order-alert-email.ts`). Export CSV : `/api/orders/export`.
+- Pas de scan d'étiquette ni de QR code sur les étiquettes (choix du client).
+
 ### Fichiers (`src/lib/storage.ts`)
 
 - Utilise `storeFile(key, data, contentType, "public" | "private")`. Le résultat vaut
