@@ -93,6 +93,7 @@ export const STOREFRONT_KEYS = [
   "storefront-product",
   "storefront-collections",
   "storefront-collection",
+  "reviews-summary",
 ] as const;
 
 export function invalidateStorefront(queryClient: QueryClient) {

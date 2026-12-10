@@ -13,6 +13,7 @@ import { useCustomerStore } from "@/store/useCustomerStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { toastMessage } from "@/utils/helper";
 import { formatMoney } from "@/lib/money";
+import { CardStars } from "./ReviewSection";
 
 export interface Product {
   id: number;
@@ -133,6 +134,7 @@ export default function ProductCard({ p }: { p: Product }) {
             {p.name}
           </h3>
         </Link>
+        <CardStars slug={p.slug} />
 
         <div className="mt-auto flex items-end justify-between gap-2">
           <div className="flex flex-col leading-tight">

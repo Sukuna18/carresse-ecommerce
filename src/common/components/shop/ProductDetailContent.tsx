@@ -15,6 +15,7 @@ import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { toastMessage } from "@/utils/helper";
 import { ContentLoader } from "@/common/components/ui/content-loader";
 import NikeAddToCartButton from "./NikeAddToCartButton";
+import ReviewSection, { Stars, type ProductReview } from "./ReviewSection";
 
 interface ProductOptionValue { id?: number; value: string; image?: string | null; }
 interface ProductOption { id?: number; name: string; values: ProductOptionValue[]; }
@@ -23,7 +24,7 @@ interface ProductDetail {
   price: string; compareAt: string | null; badge: string | null; image: string; images: string[];
   category: string; stock: number; weight?: string | null; isNew: boolean; isBestSeller: boolean; isPreorder: boolean; options: ProductOption[];
 }
-interface Review { id: number; prenom: string; rating: number; body: string; createdAt: string; }
+type Review = ProductReview;
 
 export default function ProductDetailContent({ slug }: { slug: string }) {
   const formatPrice = usePrice();
@@ -154,10 +155,12 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
           {product.subtitle ? <p className="mt-1.5 text-[0.85rem] text-shop-muted">{product.subtitle}</p> : null}
 
           {reviews.length > 0 && (
-            <div className="mt-3 flex items-center gap-2">
-              <span className="text-shop-deal">{"★".repeat(Math.round(avgRating))}<span className="text-shop-line">{"★".repeat(5 - Math.round(avgRating))}</span></span>
-              <span className="text-[0.68rem] text-shop-muted">({reviews.length} avis)</span>
-            </div>
+            <a href="#avis" className="mt-3 flex w-fit items-center gap-2">
+              <Stars value={Math.round(avgRating)} size="sm" />
+              <span className="text-[0.68rem] text-shop-muted underline-offset-2 hover:underline">
+                {avgRating.toFixed(1)} ({reviews.length} avis)
+              </span>
+            </a>
           )}
 
           {/* 4. Choix (couleur, taille…) — le premier est présélectionné */}
@@ -187,25 +190,7 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {reviews.length > 0 && (
-        <section className="mt-20 border-t border-shop-line pt-14">
-          <h2 className="font-display font-extrabold tracking-tight text-[1.7rem] text-shop-ink sm:text-[2rem]">
-            Avis clients ({reviews.length})
-          </h2>
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {reviews.map((r) => (
-              <div key={r.id} className="rounded-lg border border-shop-line p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-shop-ink">{r.prenom}</span>
-                  <span className="text-shop-deal text-sm">{"★".repeat(r.rating)}<span className="text-shop-line">{"★".repeat(5 - r.rating)}</span></span>
-                </div>
-                <p className="mt-3 text-[0.82rem] leading-relaxed text-shop-ink-soft">{r.body}</p>
-                <p className="mt-3 text-[0.6rem] text-shop-muted">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <ReviewSection productSlug={product.slug} reviews={reviews} />
       <StickyBuyBar
         targetId="buy-row"
         quantity={quantity}
