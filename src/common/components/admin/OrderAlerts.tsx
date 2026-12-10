@@ -83,8 +83,14 @@ export default function OrderAlerts({ compact = false }: { compact?: boolean }) 
   async function test() {
     setBusy(true);
     try {
-      await myAxios.post("/push/test");
-      toastMessage("Alerte de test envoyée", "success");
+      const { data } = await myAxios.post<{ phones: number; delivered: number; failed: number; reasons: string[] }>("/push/test");
+      if (data.delivered > 0) {
+        toastMessage(`Alerte de test envoyée à ${data.delivered} téléphone${data.delivered > 1 ? "s" : ""}${data.failed ? ` (${data.failed} échec)` : ""}`, "success");
+      } else if (data.phones === 0) {
+        toastMessage("Aucun téléphone n'a les alertes activées : réactivez-les ici.", "error");
+      } else {
+        toastMessage(`Envoi refusé par le service de notifications : ${data.reasons[0] ?? "erreur inconnue"}`, "error");
+      }
     } catch {
       toastMessage("Envoi du test impossible", "error");
     } finally {

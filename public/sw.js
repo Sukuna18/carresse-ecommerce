@@ -32,12 +32,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
-  let payload;
+  // Toujours afficher une notification : sur iPhone, un push sans notification visible
+  // finit par faire couper les alertes par Safari.
+  let payload = {};
   try {
-    payload = event.data.json();
+    payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { title: "", body: event.data.text() };
+    payload = { title: "", body: event.data ? event.data.text() : "" };
   }
   const title = payload.title || self.registration.scope.replace(/^https?:\/\//, "").replace(/\/$/, "");
   event.waitUntil(

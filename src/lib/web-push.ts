@@ -30,8 +30,11 @@ async function sendOne(subscription: WebPushSubscription, payload: PushPayload) 
     return { ok: true as const };
   } catch (err) {
     const status = (err as { statusCode?: number }).statusCode;
+    const body = String((err as { body?: unknown }).body ?? (err as Error).message ?? "").slice(0, 200);
+    // Visible dans les journaux du serveur (ex. Apple : 403 BadJwtToken = VAPID_SUBJECT invalide).
+    console.error(`[web-push] échec ${status ?? "réseau"} vers ${new URL(subscription.endpoint).hostname} : ${body}`);
     // 404/410 : le navigateur a révoqué l'abonnement.
-    return { ok: false as const, gone: status === 404 || status === 410 };
+    return { ok: false as const, gone: status === 404 || status === 410, reason: `${status ?? "réseau"} ${body}`.trim() };
   }
 }
 
@@ -40,7 +43,8 @@ export async function broadcastPush(subscriptions: StoredSubscription[], payload
   let delivered = 0;
   let failed = 0;
   const goneIds: number[] = [];
-  if (!pushConfigured) return { delivered, failed: subscriptions.length, goneIds };
+  const reasons: string[] = [];
+  if (!pushConfigured) return { delivered, failed: subscriptions.length, goneIds, reasons: ["Clés VAPID absentes sur le serveur"] };
   for (let start = 0; start < subscriptions.length; start += 50) {
     await Promise.allSettled(
       subscriptions.slice(start, start + 50).map(async (sub) => {
@@ -48,12 +52,13 @@ export async function broadcastPush(subscriptions: StoredSubscription[], payload
         if (result.ok) delivered++;
         else {
           failed++;
+          reasons.push(result.reason);
           if (result.gone) goneIds.push(sub.id);
         }
       }),
     );
   }
-  return { delivered, failed, goneIds };
+  return { delivered, failed, goneIds, reasons };
 }
 
 /** Services push des navigateurs uniquement : un abonnement ne peut pas nous faire appeler un autre serveur. */

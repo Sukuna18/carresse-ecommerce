@@ -29,14 +29,21 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-async function pushToAdmins(alert: AdminAlert) {
+export type PushReport = { phones: number; delivered: number; failed: number; reasons: string[] };
+
+async function pushToAdmins(alert: AdminAlert): Promise<PushReport> {
   const subscriptions = await prisma.pushSubscription.findMany({
     where: { userId: { not: null } },
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
-  if (subscriptions.length === 0) return;
-  const { goneIds } = await broadcastPush(subscriptions, { icon: "/icons/admin-192.png", ...alert });
+  if (subscriptions.length === 0) {
+    console.warn(`[admin-alerts] « ${alert.title} » : aucun téléphone admin n'a activé les alertes`);
+    return { phones: 0, delivered: 0, failed: 0, reasons: [] };
+  }
+  const { delivered, failed, goneIds, reasons } = await broadcastPush(subscriptions, { icon: "/icons/admin-192.png", ...alert });
   if (goneIds.length) await prisma.pushSubscription.deleteMany({ where: { id: { in: goneIds } } });
+  if (failed) console.error(`[admin-alerts] « ${alert.title} » : ${delivered} envoyée(s), ${failed} échec(s)`);
+  return { phones: subscriptions.length, delivered, failed, reasons };
 }
 
 async function emailAdmin(alert: AdminAlert) {
@@ -55,9 +62,10 @@ async function emailAdmin(alert: AdminAlert) {
   });
 }
 
-export async function notifyAdmins(alert: AdminAlert) {
-  const results = await Promise.allSettled([pushToAdmins(alert), emailAdmin(alert)]);
-  for (const r of results) if (r.status === "rejected") console.error("[admin-alerts]", r.reason);
+export async function notifyAdmins(alert: AdminAlert): Promise<PushReport | null> {
+  const [push, email] = await Promise.allSettled([pushToAdmins(alert), emailAdmin(alert)]);
+  for (const r of [push, email]) if (r.status === "rejected") console.error("[admin-alerts]", r.reason);
+  return push.status === "fulfilled" ? push.value : null;
 }
 
 /** 🛍️ Nouvelle commande. */
