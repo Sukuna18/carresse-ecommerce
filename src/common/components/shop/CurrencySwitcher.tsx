@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useFetch } from "@/hooks/useApi";
 import { useCurrency, useCurrencyStore } from "@/store/useCurrencyStore";
-import { CURRENCIES, CURRENCY_SHORT, type Currency } from "@/lib/currency";
+import { CURRENCIES, CURRENCY_SHORT, currencyForTimezone, type Currency } from "@/lib/currency";
 import type { DeliverySettings } from "@/lib/delivery";
 import type { PaymentMethod, PaymentSettings } from "@/lib/payments";
 
@@ -33,7 +33,15 @@ export default function CurrencySwitcher({ className = "" }: { className?: strin
   const currency = useCurrency();
 
   useEffect(() => {
-    if (settings) setDetected(settings.currency, settings.madRate);
+    if (!settings) return;
+    // Le fuseau du téléphone l'emporte sur l'IP (Relais privé iCloud, VPN : IP européenne au Sénégal).
+    let timezone: string | undefined;
+    try {
+      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      timezone = undefined;
+    }
+    setDetected(currencyForTimezone(timezone) ?? settings.currency, settings.madRate);
   }, [settings, setDetected]);
 
   return (

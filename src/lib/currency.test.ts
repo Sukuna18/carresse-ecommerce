@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currencyForCountry, formatIn, XOF_PER_EUR } from "./currency";
+import { currencyForCountry, currencyForTimezone, formatIn, XOF_PER_EUR } from "./currency";
 
 describe("devise selon le pays", () => {
   it("FCFA pour la zone franc CFA et quand le pays est inconnu", () => {
@@ -13,6 +13,18 @@ describe("devise selon le pays", () => {
     expect(currencyForCountry("FR")).toBe("EUR");
     expect(currencyForCountry("US")).toBe("EUR");
     expect(currencyForCountry("CN")).toBe("EUR");
+  });
+});
+
+describe("devise selon le fuseau horaire du téléphone", () => {
+  it("FCFA au Sénégal même si l'IP (Relais privé, VPN) dit Europe", () => {
+    expect(currencyForTimezone("Africa/Dakar")).toBe("XOF");
+    expect(currencyForTimezone("Africa/Abidjan")).toBe("XOF");
+  });
+  it("dirham au Maroc ; ailleurs, on ne tranche pas", () => {
+    expect(currencyForTimezone("Africa/Casablanca")).toBe("MAD");
+    expect(currencyForTimezone("Europe/Paris")).toBeNull();
+    expect(currencyForTimezone(undefined)).toBeNull();
   });
 });
 

@@ -33,9 +33,14 @@ export function useCurrency(): Currency {
   return useCurrencyStore((s) => (isCurrency(s.chosen) ? s.chosen : s.detected));
 }
 
-/** Formate un montant FCFA dans la devise du visiteur. */
-export function usePrice() {
-  const currency = useCurrency();
+/**
+ * Formate un montant FCFA dans la devise du visiteur. `fallback` : devise à utiliser tant que le
+ * visiteur n'en a pas choisi une lui-même (le suivi de commande, payée en FCFA, s'affiche en FCFA).
+ */
+export function usePrice(fallback?: Currency) {
+  const detected = useCurrency();
+  const chosen = useCurrencyStore((s) => (isCurrency(s.chosen) ? s.chosen : null));
+  const currency = chosen ?? fallback ?? detected;
   const madRate = useCurrencyStore((s) => s.madRate);
   return useCallback((valueXof: number | string | null | undefined) => formatIn(valueXof, currency, madRate), [currency, madRate]);
 }

@@ -92,7 +92,7 @@ interface Order {
 }
 
 export function OrderItemsList({ items }: { items: OrderItem[] }) {
-  const formatPrice = usePrice();
+  const formatPrice = usePrice("XOF");
   return (
     <ul className="divide-y divide-shop-line">
       {items.map((it) => (
@@ -132,7 +132,7 @@ export function OrderTotals({
   /** Livraison réglée sur WhatsApp et marquée payée par la boutique. */
   deliveryPaid?: boolean;
 }) {
-  const formatPrice = usePrice();
+  const formatPrice = usePrice("XOF");
   // Transport = total − (sous-total − remise) : marche aussi pour les anciennes commandes.
   const fee = Number(paymentFee) || 0;
   const shipping = Number(total) - fee - Number(subtotal) + Number(discount);
@@ -215,7 +215,7 @@ export default function OrderTrackingContent({
   const order = data?.results[0]?.order;
   const queryClient = useQueryClient();
   const settings = useStorefrontSettings();
-  const formatPrice = usePrice();
+  const formatPrice = usePrice("XOF");
   // Moyen choisi sur cette page (comme nadirbeauty) : une commande pas encore payée peut être
   // payée autrement. Le serveur change le moyen (et les frais PayPal) au moment du paiement.
   const [payWith, setPayWith] = useState<PaymentMethod | null>(null);

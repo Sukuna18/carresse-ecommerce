@@ -14,11 +14,6 @@ export function isCurrency(value: unknown): value is Currency {
 export const XOF_PER_EUR = 655.957;
 
 const CFA_ZONE = new Set(["SN", "CI", "ML", "BF", "NE", "TG", "BJ", "GW", "CM", "GA", "CG", "TD", "CF", "GQ"]);
-const EUROPE = new Set([
-  "FR", "BE", "DE", "IT", "ES", "PT", "NL", "LU", "IE", "AT", "FI", "GR", "SK", "SI", "EE", "LV", "LT", "MT", "CY", "HR",
-  "MC", "AD", "SM", "VA", "ME", "XK", "CH", "GB", "NO", "SE", "DK", "PL", "CZ", "HU", "RO", "BG", "IS", "LI", "AL", "RS",
-  "BA", "MK", "MD", "UA",
-]);
 
 /** Devise proposée d'après le pays (en-tête IP de Vercel). Inconnu → FCFA ; Maroc → dirham ; ailleurs → euro. */
 export function currencyForCountry(country: string | null | undefined): Currency {
@@ -26,6 +21,24 @@ export function currencyForCountry(country: string | null | undefined): Currency
   if (!c || CFA_ZONE.has(c)) return "XOF";
   if (c === "MA") return "MAD";
   return "EUR";
+}
+
+/** Fuseaux horaires des pays du franc CFA (Afrique de l'Ouest et centrale). */
+const CFA_TIMEZONES = new Set([
+  "Africa/Dakar", "Africa/Abidjan", "Africa/Bamako", "Africa/Ouagadougou", "Africa/Niamey", "Africa/Lome",
+  "Africa/Porto-Novo", "Africa/Bissau", "Africa/Douala", "Africa/Libreville", "Africa/Brazzaville",
+  "Africa/Ndjamena", "Africa/Bangui", "Africa/Malabo",
+]);
+
+/**
+ * Devise d'après le fuseau horaire du téléphone, plus fiable que l'adresse IP : sur iPhone, le
+ * « Relais privé iCloud » et les VPN font croire que le client est en Europe. null = on ne sait pas.
+ */
+export function currencyForTimezone(timezone: string | null | undefined): Currency | null {
+  if (!timezone) return null;
+  if (CFA_TIMEZONES.has(timezone)) return "XOF";
+  if (timezone === "Africa/Casablanca" || timezone === "Africa/El_Aaiun") return "MAD";
+  return null;
 }
 
 const fcfa = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
