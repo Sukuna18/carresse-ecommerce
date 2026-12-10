@@ -72,6 +72,7 @@ import {
 } from "../order-shared";
 import { printOrderLabels } from "../print-labels";
 import { LABEL_NOT_READY, startLabelPrint, useLabelPdf } from "@/common/components/admin/label-print";
+import { usePdfViewer } from "@/common/components/admin/PdfViewer";
 import { DeliveryPanel, type AlertAction } from "./delivery-panel";
 import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import { LOT_STATUS_LABELS, type LotStatus } from "@/lib/import-lots";
@@ -133,6 +134,8 @@ export default function AdminCommandeDetail() {
   const [comment, setComment] = useState("");
   const { data: order, isLoading } = useFetchOne<Order>("admin-order", `/orders/${id}`);
   // App installée sur iPhone : PDF de l'étiquette prêt avant l'appui (partage iOS → « Imprimer »).
+  // Facture : visionneuse avec « Fermer » dans l'app installée (sinon nouvel onglet).
+  const pdfViewer = usePdfViewer();
   const labelPdf = useLabelPdf(order ? [order.id] : null);
 
   const refresh = () => {
@@ -250,7 +253,7 @@ export default function AdminCommandeDetail() {
 
   function openInvoice() {
     setMenuOpen(false);
-    window.open(`/api/orders/${order!.id}/invoice`, "_blank", "noopener,noreferrer");
+    pdfViewer.open(`/api/orders/${order!.id}/invoice`, `facture-${order!.number}.pdf`, `Facture ${orderLabel(order!)}`);
   }
 
   /** Reçu + lien de la facture sur WhatsApp (message pré-rempli). */
@@ -1061,6 +1064,7 @@ export default function AdminCommandeDetail() {
           </Field>
         </div>
       </Panel>
+      {pdfViewer.viewer}
     </AdminPage>
   );
 }

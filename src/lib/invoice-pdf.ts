@@ -64,10 +64,28 @@ function optionsOf(value: unknown) {
     .join(" · ");
 }
 
+/** Texte imprimable avec les polices intégrées (Latin-1) : symboles remplacés, emojis retirés. */
+export function latin1(value: unknown) {
+  return String(value ?? "")
+    .replace(/[\u00a0\u202f\u2009]/g, " ")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\u2026/g, "...")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u0153/g, "oe")
+    .replace(/\u0152/g, "OE")
+    .replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff]/g, "")
+    .replace(/ {2,}/g, " ");
+}
+
 /** Facture A4 d'une commande payée. */
 export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Facture ${orderLabel(order)} — ${SHOP_NAME}` } });
+    // Polices intégrées (Latin-1) : tout le texte passe par latin1(), sinon un emoji dans un nom
+    // (« Aya 🌸 ») s'imprimait en caractères illisibles.
+    const write = doc.text.bind(doc) as (...args: unknown[]) => typeof doc;
+    doc.text = ((value: unknown, ...rest: unknown[]) => write(latin1(value), ...rest)) as unknown as typeof doc.text;
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
