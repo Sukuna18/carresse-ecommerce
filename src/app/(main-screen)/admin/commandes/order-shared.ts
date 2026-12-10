@@ -203,12 +203,14 @@ export function paymentBadge(order: Pick<Order, "paiement" | "paymentStatus" | "
 
 /* ─── Statuts simplifiés (comme nadirbeauty) ─────────────────────────────── */
 
-export type SimpleStatus = "unpaid" | "paid" | "delivered" | "cancelled";
+/** cod : paiement à la livraison pas encore encaissé — à préparer et livrer sans attendre. */
+export type SimpleStatus = "unpaid" | "cod" | "paid" | "delivered" | "cancelled";
 
-export function getSimpleStatus(order: Pick<Order, "status" | "paymentStatus">): SimpleStatus {
+export function getSimpleStatus(order: Pick<Order, "status" | "paymentStatus"> & { paiement?: string }): SimpleStatus {
   if (order.status === "CANCELLED") return "cancelled";
   if (order.status === "DELIVERED") return "delivered";
-  return order.paymentStatus === "paid" ? "paid" : "unpaid";
+  if (order.paymentStatus === "paid") return "paid";
+  return order.paiement === "cash" ? "cod" : "unpaid";
 }
 
 /** Livrée sans paiement confirmé. */
@@ -216,9 +218,20 @@ export function isDeliveredUnpaid(order: Pick<Order, "status" | "paymentStatus">
   return order.status === "DELIVERED" && order.paymentStatus !== "paid";
 }
 
+/** Badge d'une commande livrée mais pas encore payée (argent du livreur à récupérer en paiement à la livraison). */
+export function deliveredUnpaidLabel(order: { paiement?: string }) {
+  return order.paiement === "cash" ? "💵 Argent à encaisser" : "🟡 Non payée";
+}
+
+/** La commande peut partir en livraison : payée, ou en paiement à la livraison. */
+export function canShip(order: { paymentStatus: string; paiement?: string }) {
+  return order.paymentStatus === "paid" || order.paiement === "cash";
+}
+
 /** Icône d'abord : reconnaissable sans lire (la même partout dans l'admin). */
 export const SIMPLE_STATUS_LABELS: Record<SimpleStatus, string> = {
   unpaid: "🟡 Non payée",
+  cod: "💵 À livrer · paiement à la livraison",
   paid: "📦 Payée · à livrer",
   delivered: "✅ Livrée",
   cancelled: "❌ Annulée",
@@ -226,6 +239,7 @@ export const SIMPLE_STATUS_LABELS: Record<SimpleStatus, string> = {
 
 export const SIMPLE_STATUS_TONES: Record<SimpleStatus, Tone> = {
   unpaid: "amber",
+  cod: "amber",
   paid: "green",
   delivered: "blue",
   cancelled: "red",

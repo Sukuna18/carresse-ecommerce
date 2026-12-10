@@ -29,6 +29,7 @@ import {
   findDuplicates,
   getSimpleStatus,
   isDeliveredUnpaid,
+  deliveredUnpaidLabel,
   isStaleUnpaid,
   needsProofCheck,
   SIMPLE_STATUS_LABELS,
@@ -70,7 +71,9 @@ function inTab(order: Order, tab: Tab) {
   if (tab === "archived") return Boolean(order.archivedAt);
   if (order.archivedAt) return false;
   if (tab === "toCheck") return needsProofCheck(order);
-  return tab === "all" || getSimpleStatus(order) === tab;
+  const status = getSimpleStatus(order);
+  // « À livrer » : payées, et paiement à la livraison (à livrer avant d'être payées).
+  return tab === "all" || status === tab || (tab === "paid" && status === "cod");
 }
 
 function dayLabel(date: Date) {
@@ -296,7 +299,7 @@ export default function AdminCommandes() {
                           </span>
                           <span className="flex flex-wrap gap-1.5">
                             <Badge tone={SIMPLE_STATUS_TONES[status]}>{SIMPLE_STATUS_LABELS[status]}</Badge>
-                            {isDeliveredUnpaid(order) ? <Badge tone="amber">🟡 Non payée</Badge> : null}
+                            {isDeliveredUnpaid(order) ? <Badge tone="amber">{deliveredUnpaidLabel(order)}</Badge> : null}
                             {needsProofCheck(order) ? <Badge tone="blue">🧾 Preuve à vérifier</Badge> : null}
                             {isStaleUnpaid(order) ? <Badge tone="gray">⏳ Sans paiement +24 h</Badge> : null}
                             {duplicates.has(order.id) ? <Badge tone="amber">⚠️ Doublon ?</Badge> : null}

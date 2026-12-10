@@ -12,9 +12,10 @@ test("achat complet sans compte, paiement Wave, suivi par le lien signé", async
   // Checkout sans compte.
   await page.goto("/checkout");
   await expect(page.getByText("Pas besoin de compte pour commander")).toBeVisible();
-  await page.getByPlaceholder("Aissatou", { exact: true }).fill("E2E");
-  await page.getByPlaceholder("Diallo").fill("Test");
-  await page.getByPlaceholder("aissatou@email.com").fill(e2eEmail());
+  // Les exemples des champs changent (prénoms d'exemple) : on vise le libellé.
+  await page.locator("xpath=//label[contains(., 'Prénom')]/following-sibling::input").fill("E2E");
+  await page.locator("xpath=//label[normalize-space()='Nom']/following-sibling::input").fill("Test");
+  await page.locator("input[type=email]").fill(e2eEmail());
   await page.getByPlaceholder("+221 77 000 00 00").fill("+221 70 000 00 99");
   await page.getByRole("button", { name: /continuer vers la livraison/i }).click();
 
@@ -25,7 +26,7 @@ test("achat complet sans compte, paiement Wave, suivi par le lien signé", async
 
   // On reste en haut de l'étape « Mode de paiement ».
   await expect(page.getByRole("heading", { name: "Mode de paiement" })).toBeInViewport();
-  await expect(page.getByRole("radio", { name: /wave/i })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Wave/ })).toBeChecked();
   await page.getByRole("button", { name: /payer avec wave/i }).click();
 
   // Fenêtre Wave : montant, rappel de revenir, puis « plus tard ».

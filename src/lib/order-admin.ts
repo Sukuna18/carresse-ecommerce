@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { sendInvoiceAfterPayment } from "@/lib/invoice-email";
 import { sendOrderAlertEmail } from "@/lib/order-alert-email";
 import { ORDER_ALERT_LABELS, type OrderAlert } from "@/lib/delivery-alerts";
+import { livreurOfOrder, syncLivreurAvailability } from "@/lib/livreurs";
 
 export const ORDER_ACTIONS = [
   "paid",
@@ -82,10 +83,13 @@ export async function applyOrderAction(
   const guarded = async (where: Prisma.OrderWhereInput, data: Prisma.OrderUpdateManyMutationInput) =>
     (await prisma.order.updateMany({ where: { id: orderId, ...onlyIf, ...where }, data })).count === 1;
 
-  // La livraison ne commence qu'une fois le paiement confirmé (une commande non payée peut seulement être annulée).
-  if ((action === "shipped" || action === "delivered") && !paid && order.status !== "CANCELLED") {
+  // La livraison ne commence qu'une fois le paiement confirmé (une commande non payée peut seulement être annulée),
+  // sauf en paiement à la livraison : le livreur encaisse, la commande est marquée payée ensuite.
+  const cashOnDelivery = order.paiement === "cash";
+  if ((action === "shipped" || action === "delivered") && !paid && !cashOnDelivery && order.status !== "CANCELLED") {
     return "Marque d'abord la commande comme payée.";
   }
+  const deliverable: Prisma.OrderWhereInput = cashOnDelivery ? {} : { paymentStatus: "paid" };
 
   switch (action) {
     case "paid":
@@ -104,13 +108,22 @@ export async function applyOrderAction(
       log = { action: "PAYMENT", details: "Paiement repassé en attente" };
       break;
     case "shipped":
-      applied = await guarded({ status: { in: ["PENDING", "CONFIRMED"] }, paymentStatus: "paid" }, { status: "SHIPPED" });
+      applied = await guarded({ status: { in: ["PENDING", "CONFIRMED"] }, ...deliverable }, { status: "SHIPPED" });
       log = { action: "STATUS", details: "Statut → En livraison (expédiée)" };
       break;
     case "delivered":
       // Livrée : les alertes de livraison sont terminées.
-      applied = await guarded({ status: { notIn: ["DELIVERED", "CANCELLED"] }, paymentStatus: "paid" }, { status: "DELIVERED", ...NO_ALERT });
-      log = { action: "STATUS", details: "Statut → Livrée" };
+      applied = await guarded({ status: { notIn: ["DELIVERED", "CANCELLED"] }, ...deliverable }, { status: "DELIVERED", ...NO_ALERT });
+      if (applied) {
+        // L'expédition en cours est terminée aussi (le livreur redevient disponible plus bas).
+        const shipment = await prisma.shipment.findUnique({ where: { orderId }, select: { id: true, status: true } });
+        if (shipment && !["delivered", "returned"].includes(shipment.status)) {
+          await prisma.shipment.update({ where: { id: shipment.id }, data: { status: "delivered", deliveredAt: new Date() } });
+          await prisma.shipmentEvent.create({ data: { shipmentId: shipment.id, status: "delivered", description: "Livrée" } });
+        }
+      }
+      // Paiement à la livraison : livrée ne veut pas dire payée (l'admin confirme l'argent reçu à part).
+      log = { action: "STATUS", details: cashOnDelivery && !paid ? "Statut → Livrée (paiement à encaisser)" : "Statut → Livrée" };
       break;
     case "undelivered":
       // Retour « à livrer » : confirmée si payée, sinon en attente.
@@ -177,6 +190,11 @@ export async function applyOrderAction(
   await prisma.auditLog.create({
     data: { action: log.action, entite: "Order", entiteId: orderId, details: author ? `${log.details} · par ${author}` : log.details },
   });
+
+  // Livreur « Occupé » / « Disponible » selon ses livraisons encore en cours.
+  if (action === "delivered" || action === "undelivered" || action === "cancel" || action === "restore") {
+    await syncLivreurAvailability([await livreurOfOrder(orderId)]);
+  }
 
   // Paiement reçu : facture envoyée au client (ou rappel dans l'historique sans e-mail configuré).
   if (action === "paid") after(() => sendInvoiceAfterPayment(orderId));

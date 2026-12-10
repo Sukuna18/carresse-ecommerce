@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
 import { SHIPMENT_TO_ORDER_STATUS } from "@/common/constants";
+import { syncLivreurAvailability } from "@/lib/livreurs";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await verifyAuth(req);
@@ -63,13 +64,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // Synchroniser le statut de la commande
     const orderStatus = SHIPMENT_TO_ORDER_STATUS[status];
     if (orderStatus) {
-      await prisma.order.update({
-        where: { id: existing.orderId },
-        data: { status: orderStatus as "PENDING" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED" },
+      // « Confirmée » veut dire payée pour le client : une commande pas encore payée (paiement à la
+      // livraison) reste « en attente » tant que le livreur n'est pas parti.
+      const order = await prisma.order.findUnique({ where: { id: existing.orderId }, select: { paymentStatus: true } });
+      const next = orderStatus === "CONFIRMED" && order?.paymentStatus !== "paid" ? "PENDING" : orderStatus;
+      await prisma.order.updateMany({
+        where: { id: existing.orderId, status: { not: "CANCELLED" } },
+        data: { status: next as "PENDING" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED" },
       });
     }
   }
 
   await prisma.auditLog.create({ data: { action: "UPDATE", entite: "Shipment", entiteId: updated.id, details: `Expédition → ${status ?? "modifiée"}` } });
+  // Ancien et nouveau livreur : « Occupé » tant qu'une livraison est en cours, sinon « Disponible ».
+  await syncLivreurAvailability([existing.livreurId, updated.livreurId]);
   return NextResponse.json(updated);
 }

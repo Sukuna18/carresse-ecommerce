@@ -10,10 +10,13 @@ export async function GET(req: NextRequest) {
     // Commandes confirmées sans expédition
     prisma.order.findMany({
       where: {
-        status: { in: ["CONFIRMED", "SHIPPED", "DELIVERED"] },
         shipment: null,
-        // Import : prête pour la livraison locale seulement une fois arrivée à Dakar.
-        OR: [{ lotId: null }, { lot: { status: "arrived" } }],
+        AND: [
+          // Payées, ou en paiement à la livraison (préparées sans attendre le paiement).
+          { OR: [{ status: { in: ["CONFIRMED", "SHIPPED", "DELIVERED"] } }, { paiement: "cash", status: "PENDING" }] },
+          // Import : prête pour la livraison locale seulement une fois arrivée à Dakar.
+          { OR: [{ lotId: null }, { lot: { status: "arrived" } }] },
+        ],
       },
       include: { items: true, lot: { select: { id: true, name: true, status: true } } },
       orderBy: { createdAt: "desc" },

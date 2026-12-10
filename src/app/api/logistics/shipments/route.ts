@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
+import { syncLivreurAvailability } from "@/lib/livreurs";
 
 export async function GET(req: NextRequest) {
   const user = await verifyAuth(req);
@@ -56,5 +57,6 @@ export async function POST(req: NextRequest) {
   });
 
   await prisma.auditLog.create({ data: { action: "CREATE", entite: "Shipment", entiteId: shipment.id, details: `Expédition ${trackingNumber} créée` } });
+  await syncLivreurAvailability([shipment.livreurId]);
   return NextResponse.json(shipment, { status: 201 });
 }

@@ -62,6 +62,8 @@ import {
   SIMPLE_STATUS_TONES,
   getSimpleStatus,
   isDeliveredUnpaid,
+  deliveredUnpaidLabel,
+  canShip,
   paymentBadge,
   buildReceipt,
   fullAddress,
@@ -247,7 +249,9 @@ export default function AdminCommandeDetail() {
   ].join("\n\n");
   const paid = order.paymentStatus === "paid";
   // Étape suivante de la livraison, dans le menu « ⋯ » (le client la voit sur son suivi).
-  const nextStage = paid && (order.status === "PENDING" || order.status === "CONFIRMED") ? { action: "shipped" as const, label: "Mettre en livraison", icon: Bike } : null;
+  // Paiement à la livraison : préparée et livrée avant d'être payée.
+  const cod = order.paiement === "cash";
+  const nextStage = canShip(order) && (order.status === "PENDING" || order.status === "CONFIRMED") ? { action: "shipped" as const, label: "Mettre en livraison", icon: Bike } : null;
   const invoiceUrl = order.invoicePath && typeof window !== "undefined" ? `${window.location.origin}${order.invoicePath}` : null;
   const trackUrl = order.trackPath && typeof window !== "undefined" ? `${window.location.origin}${order.trackPath}` : null;
 
@@ -349,11 +353,11 @@ export default function AdminCommandeDetail() {
       {!paid ? (
         <Btn variant="green" block={block} loading={saving} onClick={() => setConfirmPaid(true)}>
           <Check />
-          {block ? "Payée" : "Marquer comme payée"}
+          {cod ? (block ? "Argent reçu" : "Paiement reçu (argent encaissé)") : block ? "Payée" : "Marquer comme payée"}
         </Btn>
       ) : null}
-      {/* La livraison seulement une fois payée (une commande non payée peut seulement être annulée). */}
-      {paid && !delivered ? (
+      {/* La livraison une fois payée, ou tout de suite en paiement à la livraison : livrée ≠ payée. */}
+      {canShip(order) && !delivered ? (
         <Btn variant="blue" block={block} loading={saving} onClick={() => run("delivered")}>
           <Truck />
           {block ? "Livrée" : "Marquer comme livrée"}
@@ -391,7 +395,7 @@ export default function AdminCommandeDetail() {
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={SIMPLE_STATUS_TONES[simple]}>{SIMPLE_STATUS_LABELS[simple]}</Badge>
-        {isDeliveredUnpaid(order) ? <Badge tone="amber">🟡 Non payée</Badge> : null}
+        {isDeliveredUnpaid(order) ? <Badge tone="amber">{deliveredUnpaidLabel(order)}</Badge> : null}
         {order.archivedAt ? <Badge tone="gray">Archivée</Badge> : null}
         {order.status === "SHIPPED" ? <Badge tone="blue">🚚 En livraison</Badge> : null}
         {alert ? (
@@ -614,7 +618,7 @@ export default function AdminCommandeDetail() {
                 </div>
               ) : (
                 <p className="text-[0.88rem] text-[#78716C]">
-                  {!paid
+                  {!canShip(order)
                     ? "Marque la commande payée pour pouvoir préparer le colis."
                     : cancelled
                       ? "Commande annulée."
@@ -699,7 +703,7 @@ export default function AdminCommandeDetail() {
                   onClick={() => setConfirmPaid(true)}
                 >
                   <Check />
-                  Marquer comme payée
+                  {order.paiement === "cash" ? "Paiement reçu (argent encaissé)" : "Marquer comme payée"}
                 </Btn>
               ) : null}
               {paid ? (
@@ -841,7 +845,7 @@ export default function AdminCommandeDetail() {
         <div className="flex flex-col gap-3 text-[0.95rem] text-[#1C1917]">
           <p>
             As-tu bien reçu ce montant{" "}
-            {order.paiement === "card" ? "sur Stripe" : order.paiement === "paypal" ? "sur PayPal" : <>dans ton compte <strong>{order.paiement === "orange_money" ? "Orange Money" : "Wave Business"}</strong></>} ?
+            {order.paiement === "card" ? "sur Stripe" : order.paiement === "paypal" ? "sur PayPal" : order.paiement === "cash" ? <>du livreur (<strong>paiement à la livraison</strong>)</> : <>dans ton compte <strong>{order.paiement === "orange_money" ? "Orange Money" : "Wave Business"}</strong></>} ?
           </p>
           <p className="rounded-xl bg-[#F0FDF4] px-4 py-3 text-center text-[1.6rem] font-extrabold text-[#047857]">{money(order.total)}</p>
           {order.paymentProofRef ? (
@@ -849,7 +853,7 @@ export default function AdminCommandeDetail() {
               Référence donnée par le client : <strong>{order.paymentProofRef}</strong>
             </p>
           ) : null}
-          {order.paymentProofUrl ? (
+          {order.paiement === "cash" ? null : order.paymentProofUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- image privée servie déchiffrée par l'API admin
             <img src={`/api/orders/${order.id}/proof`} alt="Reçu de paiement du client" className="max-h-60 w-full rounded-lg border bg-white object-contain" />
           ) : (
