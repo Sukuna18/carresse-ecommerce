@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CreditCard, Plus, Trash2 } from "lucide-react";
 import { useFetchOne, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
-import { AdminPage, Badge, Btn, Field, Loading, SaveBar, Section, Segmented, TextInput, money } from "@/common/components/admin/kit";
+import { AdminPage, Badge, Btn, Field, Loading, SaveBar, Section, Segmented, SwitchRow, TextInput, money } from "@/common/components/admin/kit";
 import { BRAND } from "@/config/brand";
 import { XOF_PER_EUR } from "@/lib/currency";
 import { formatWeight } from "@/lib/shipping";
@@ -25,6 +25,7 @@ type Settings = {
   orangeMoneyNumber: string | null;
   paypalFeePercent: number;
   paypalFeeFixed: number;
+  cashOnDelivery: boolean;
   paypalEnabled: boolean;
   paypalLive: boolean;
   stripeEnabled: boolean;
@@ -38,6 +39,7 @@ type Draft = {
   orangeMoneyNumber: string;
   paypalFeePercent: string;
   paypalFeeFixed: string;
+  cashOnDelivery: boolean;
   deliveryMode: DeliveryMode;
   zones: ZoneDraft[];
   expressPerKg: string;
@@ -59,6 +61,7 @@ function toDraft(s: Settings): Draft {
     orangeMoneyNumber: s.orangeMoneyNumber ?? "",
     paypalFeePercent: String(s.paypalFeePercent ?? 0),
     paypalFeeFixed: String(s.paypalFeeFixed ?? 0),
+    cashOnDelivery: s.cashOnDelivery ?? true,
     deliveryMode: s.deliveryMode,
     zones: s.deliveryZones.map((z) => ({ id: z.id, name: z.name, price: String(z.price), delay: z.delay })),
     expressPerKg: String(s.expressPerKg),
@@ -118,6 +121,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
       orangeMoneyNumber: draft.orangeMoneyNumber.trim(),
       paypalFeePercent: Math.max(0, num(draft.paypalFeePercent) || 0),
       paypalFeeFixed: Math.max(0, Math.round(num(draft.paypalFeeFixed) || 0)),
+      cashOnDelivery: draft.cashOnDelivery,
       deliveryMode: draft.deliveryMode,
       deliveryZones: zones,
     };
@@ -191,6 +195,15 @@ function SettingsForm({ settings }: { settings: Settings }) {
                 <TextInput value={draft.paypalFeeFixed} onChange={(e) => set({ paypalFeeFixed: digits(e.target.value) })} inputMode="numeric" placeholder="0" />
               </Field>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E7E5E4] px-4 py-2">
+            <SwitchRow
+              label="Paiement à la livraison"
+              hint="Le client paie au livreur (espèces ou mobile money). Marquez la commande payée une fois l'argent reçu."
+              checked={draft.cashOnDelivery}
+              onChange={(cashOnDelivery) => set({ cashOnDelivery })}
+            />
           </div>
 
           <div className="flex items-start gap-3 rounded-xl border border-[#E7E5E4] p-4">

@@ -43,5 +43,6 @@ export async function getShopSettings(): Promise<ShopSettingsView> {
     orangeMoneyNumber: row.orangeMoneyNumber?.trim() || null,
     paypalFeePercent: Number(row.paypalFeePercent) || 0,
     paypalFeeFixed: row.paypalFeeFixed || 0,
+    cashOnDelivery: row.cashOnDelivery,
   };
 }

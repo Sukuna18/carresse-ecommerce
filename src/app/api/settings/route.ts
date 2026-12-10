@@ -32,6 +32,7 @@ const schema = z.object({
   orangeMoneyNumber: z.string().trim().max(40).transform((v) => v || null),
   paypalFeePercent: z.number().min(0, "Frais PayPal : 0 % minimum").max(20, "Frais PayPal : 20 % maximum"),
   paypalFeeFixed: z.number().int().min(0).max(100_000),
+  cashOnDelivery: z.boolean(),
 });
 
 /** Réglages + état de Stripe (configuré dans .env, lecture seule ici). */

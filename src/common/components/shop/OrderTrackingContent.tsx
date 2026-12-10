@@ -242,7 +242,7 @@ export default function OrderTrackingContent({
   const manualPending =
     isManualMethod(method) && order.paymentStatus !== "paid" && !proofPending(order) && order.status !== "CANCELLED";
   const switchButtons = canSwitch
-    ? available.filter((m) => m !== method).map((m) => (
+    ? available.filter((m) => m !== method && m !== "cash").map((m) => (
         <button
           key={m}
           type="button"
@@ -274,6 +274,16 @@ export default function OrderTrackingContent({
       </div>
 
       <OrderAlertBanner order={order} />
+
+      {method === "cash" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" ? (
+        <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-1 ring-shop-line sm:p-6">
+          <h2 className="text-base font-bold text-shop-ink">Paiement à la livraison</h2>
+          <p className="mt-1 text-sm text-shop-ink-soft">
+            Vous réglerez <strong className="text-shop-ink">{formatPrice(Number(order.total))}</strong> au livreur, à la réception (espèces ou mobile money).
+          </p>
+          {switchBlock}
+        </section>
+      ) : null}
 
       {method === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !proofPending(order) ? (
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">

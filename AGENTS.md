@@ -124,7 +124,9 @@ save.mutate(body);
   `PAYPAL_WEBHOOK_ID` (facultatif) active la notification de secours `/api/storefront/paypal/webhook`.
 - `enabledMethods()` décide de ce qui est proposé. La route de commande refuse tout moyen non
   activé.
-- **Il n'y a pas de paiement à la livraison.** C'est un choix délibéré : ne l'ajoute pas.
+- **Paiement à la livraison** (`cash`, propre à Caresse, à la demande de la cliente — le modèle ne l'a
+  pas) : activable dans Admin → Réglages (`ShopSettings.cashOnDelivery`, actif par défaut). Sans
+  frais ; le livreur encaisse, puis l'admin marque la commande payée (facture envoyée à ce moment-là).
 
 ### Livraison (`src/lib/delivery.ts`)
 

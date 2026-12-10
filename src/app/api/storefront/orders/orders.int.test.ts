@@ -84,12 +84,24 @@ describe("passer une commande", () => {
     expect((await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: hidden.id }])))).status).toBe(409);
   });
 
-  it("pas de paiement à la livraison ; la carte est refusée tant que Stripe n'est pas configuré", async () => {
-    await setShopSettings();
+  it("paiement à la livraison refusé une fois désactivé ; la carte est refusée tant que Stripe n'est pas configuré", async () => {
+    await setShopSettings({ cashOnDelivery: false });
     const product = await createProduct();
     expect((await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "cash" })))).status).toBe(400);
     expect((await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "card" })))).status).toBe(400);
     expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("paiement à la livraison : commande créée non payée, sans frais, total produits + livraison", async () => {
+    await setShopSettings({ paypalFeePercent: 5 });
+    const product = await createProduct({ price: 10000 });
+    const res = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { paiement: "cash" })));
+    expect(res.status).toBe(201);
+    const order = await prisma.order.findFirstOrThrow();
+    expect(order.paiement).toBe("cash");
+    expect(order.paymentStatus).not.toBe("paid");
+    expect(Number(order.paymentFee)).toBe(0);
+    expect(Number(order.total)).toBe(Number(order.subtotal) + Number(order.shipping));
   });
 
   it("applique un code promo et compte son utilisation", async () => {

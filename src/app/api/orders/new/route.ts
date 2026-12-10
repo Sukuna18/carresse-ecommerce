@@ -29,7 +29,7 @@ const schema = z.object({
   notes: text(1000).nullish(),
   /** Option de livraison de la boutique (zone, ou mode au kilo), comme au checkout. */
   livraison: text(60).min(1),
-  paiement: z.enum(["wave", "orange_money", "card", "paypal"]),
+  paiement: z.enum(["wave", "orange_money", "card", "paypal", "cash"]),
   /** Déjà payée (argent reçu) : marquée payée tout de suite, facture envoyée. */
   paid: z.boolean().optional().default(false),
   /** Remise accordée par l'admin (FCFA), au plus le sous-total. */

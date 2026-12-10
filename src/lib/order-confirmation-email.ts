@@ -44,7 +44,9 @@ export async function sendOrderConfirmationEmail(order: ConfirmationOrder, track
       .join("");
     const intro = wave
       ? `Dernière étape : payez avec ${label} puis envoyez la capture du reçu depuis votre page de suivi. Votre commande part dès que le paiement est vérifié.`
-      : "Nous préparons votre commande. Suivez chaque étape jusqu'à chez vous depuis votre page de suivi.";
+      : order.paiement === "cash"
+        ? `Nous préparons votre commande. Vous réglerez ${money(Number(order.total))} au livreur, à la réception. Suivez chaque étape depuis votre page de suivi.`
+        : "Nous préparons votre commande. Suivez chaque étape jusqu'à chez vous depuis votre page de suivi.";
     // Livraison non encaissée par le site (mode « sur WhatsApp ») : on le rappelle.
     const deliveryNote = Number(order.shipping) > 0 ? "" : "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
 

@@ -48,6 +48,7 @@ type SettingsInput = Partial<{
   orangeMoneyNumber: string | null;
   paypalFeePercent: number;
   paypalFeeFixed: number;
+  cashOnDelivery: boolean;
 }>;
 export async function setShopSettings(data: SettingsInput = {}) {
   const defaults = {

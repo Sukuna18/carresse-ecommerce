@@ -392,6 +392,8 @@ model ShopSettings {
   /// Frais PayPal ajoutés au total quand le client paie par PayPal : pourcentage + montant fixe (FCFA). 0 = sans frais.
   paypalFeePercent Decimal @default(0) @db.Decimal(5, 2)
   paypalFeeFixed   Int     @default(0)
+  /// Paiement à la livraison (espèces ou mobile money au livreur) proposé au checkout.
+  cashOnDelivery   Boolean @default(true)
   /// Livraison : "zones" (prix fixe par zone) | "whatsapp" (prix convenu sur WhatsApp) | "per_kg" (import, au kilo).
   deliveryMode    String   @default("zones")
   /// Zones / options de livraison : [{ id, name, price, delay }].

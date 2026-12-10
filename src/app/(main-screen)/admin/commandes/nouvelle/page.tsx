@@ -171,7 +171,7 @@ export default function NouvelleCommande() {
   const livraison = livraisonChoice || options[0]?.id || "";
   const option = options.find((o) => o.id === livraison);
   // Moyens configurés ; déjà payée (argent reçu en boutique…) : les quatre.
-  const ALL_METHODS: PaymentMethod[] = ["wave", "orange_money", "card", "paypal"];
+  const ALL_METHODS: PaymentMethod[] = ["wave", "orange_money", "card", "paypal", "cash"];
   const [paiementChoice, setPaiement] = useState<PaymentMethod | "">("");
   const [paid, setPaid] = useState(false);
   const [discount, setDiscount] = useState("");

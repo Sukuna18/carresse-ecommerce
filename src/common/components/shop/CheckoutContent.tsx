@@ -15,6 +15,7 @@ import { rememberOrder } from "@/lib/my-orders";
 import { clearDraftKey, draftKey, saveCheckoutDraft, takePrefill } from "@/lib/checkout-draft";
 import CheckoutStepper, { type Step } from "./CheckoutStepper";
 import CheckoutSummary from "./CheckoutSummary";
+import { Banknote } from "lucide-react";
 import CheckoutConfirmation from "./CheckoutConfirmation";
 import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
@@ -331,7 +332,9 @@ export default function CheckoutContent() {
           prenom={placedPrenom || form.prenom}
           manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
           payment={
-            manual
+            placedMethod === "cash"
+              ? "cash"
+              : manual
               ? "manual-pending"
               : manualOutcome === "sent"
                 ? "manual-sent"
@@ -533,7 +536,9 @@ export default function CheckoutContent() {
                       ? { id, label: "Carte bancaire", desc: "Paiement sécurisé par Stripe, sans quitter le site", logo: <StripeMark size={40} />, extra: <CardBrands size={20} /> }
                       : id === "paypal"
                         ? { id, label: "PayPal", desc: `Payé en euros : ${paypalEuros(beforeFee + paypalFee)} (taux fixe)${paypalFee > 0 ? ` · frais PayPal inclus (${formatPrice(paypalFee)})` : ""}`, logo: <PayPalMark size={40} />, extra: null }
-                        : { id, label: PAYMENT_LABELS[id], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
+                        : id === "cash"
+                          ? { id, label: "Paiement à la livraison", desc: "Vous payez au livreur à la réception (espèces, Wave ou Orange Money)", logo: <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-shop-accent-soft text-shop-accent"><Banknote size={22} /></span>, extra: null }
+                        : { id, label: PAYMENT_LABELS[id as "wave"], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
                   )
                   .map((m) => (
                   <label
@@ -588,6 +593,8 @@ export default function CheckoutContent() {
                     ? "Ouverture de PayPal…"
                     : createOrder.isPending
                     ? "Envoi en cours…"
+                    : paiement === "cash"
+                      ? `Confirmer la commande · ${formatPrice(total)}`
                     : paiement === "card"
                       ? `Payer par carte · ${formatPrice(total)}`
                       : paiement === "paypal"

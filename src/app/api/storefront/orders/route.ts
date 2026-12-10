@@ -32,7 +32,7 @@ const orderSchema = z.object({
   /** Option de livraison choisie (identifiant de zone, ou « express » / « fret »). */
   livraison: text(60).min(1),
   // Tout se paie en ligne : mobile money (Wave, Orange Money) ou carte bancaire (Stripe).
-  paiement: z.enum(["wave", "orange_money", "card", "paypal"]),
+  paiement: z.enum(["wave", "orange_money", "card", "paypal", "cash"]),
   promoCodeId: z.coerce.number().int().positive().nullish(),
   /** Clé de la tentative de checkout (panier abandonné → récupéré). */
   draftKey: z.string().regex(/^[A-Za-z0-9_-]{16,80}$/).nullish(),

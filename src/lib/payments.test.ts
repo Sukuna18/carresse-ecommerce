@@ -13,6 +13,12 @@ describe("moyens de paiement", () => {
     expect(enabledMethods({ ...none, orangeMoneyNumber: "77 000 00 00" }, true)).toEqual(["orange_money", "card"]);
   });
 
+  it("paiement à la livraison : proposé en dernier quand il est activé", () => {
+    expect(enabledMethods({ ...none, cashOnDelivery: true }, false)).toEqual(["cash"]);
+    expect(enabledMethods({ ...none, waveUrl: "https://pay.wave.com/m/X", cashOnDelivery: true }, false, true)).toEqual(["wave", "paypal", "cash"]);
+    expect(enabledMethods({ ...none, cashOnDelivery: false }, false)).toEqual([]);
+  });
+
   it("Wave : montant exact pré-rempli dans le lien", () => {
     expect(manualPaymentInfo({ ...none, waveUrl: "https://pay.wave.com/m/X" }, "wave", 12500.4)?.link).toBe("https://pay.wave.com/m/X?amount=12500");
   });

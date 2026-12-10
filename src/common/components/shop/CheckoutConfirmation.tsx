@@ -17,7 +17,7 @@ export default function CheckoutConfirmation({
   orderToken?: string | null;
   prenom: string;
   /** Issue du paiement : mobile money (reçu envoyé / à envoyer) ou carte (payée / à payer). */
-  payment?: "manual-sent" | "manual-pending" | "card-paid" | "card-pending" | "paypal-opening" | "paypal-pending";
+  payment?: "cash" | "manual-sent" | "manual-pending" | "card-paid" | "card-pending" | "paypal-opening" | "paypal-pending";
   /** Nom du moyen mobile money (« Wave », « Orange Money »). */
   manualLabel?: string;
 }) {
@@ -39,7 +39,11 @@ export default function CheckoutConfirmation({
         La commande {orderRef ? <strong className="font-mono text-shop-ink">{orderLabel({ reference: orderRef, number: orderNumber })}</strong> : null} a bien été enregistrée.
       </p>
 
-      {payment === "manual-pending" ? (
+      {payment === "cash" ? (
+        <p className="mt-4 max-w-md text-sm text-stone-600">
+          Vous paierez au livreur à la réception, en espèces ou par mobile money. Nous vous contactons pour la livraison.
+        </p>
+      ) : payment === "manual-pending" ? (
         <p className="mt-4 max-w-md text-sm text-stone-600">
           Une fois le paiement {manualLabel} fait, envoyez la capture du reçu : votre commande part dès que le paiement est vérifié.
         </p>
