@@ -1,6 +1,8 @@
 import { PAYMENT_LABELS } from "@/lib/payments";
 import { BRAND } from "@/config/brand";
 import PDFDocument from "pdfkit";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SHIPPING_LABELS } from "@/lib/shipping";
@@ -36,6 +38,23 @@ export type InvoicePdfOrder = {
 };
 
 const ACCENT: string = BRAND.colors.accent;
+
+/** Logo officiel (emblème + nom, PNG de public/brand) ; null s'il n'y en a pas : logo texte. */
+let logoCache: { emblem: Buffer; wordmark: Buffer } | null | undefined;
+function brandLogo() {
+  if (logoCache !== undefined) return logoCache;
+  try {
+    logoCache = BRAND.logo
+      ? {
+          emblem: readFileSync(join(process.cwd(), "public", BRAND.logo.emblem)),
+          wordmark: readFileSync(join(process.cwd(), "public", BRAND.logo.wordmark)),
+        }
+      : null;
+  } catch {
+    logoCache = null;
+  }
+  return logoCache;
+}
 const INK: string = BRAND.colors.ink;
 const SOFT = "#57534E";
 const MUTED = "#78716C";
@@ -95,11 +114,24 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     const right = doc.page.width - doc.page.margins.right;
     const width = right - left;
 
-    // En-tête : logo « shop. » + coordonnées / « Facture » à droite
-    doc.fillColor(INK).font("Helvetica-Bold").fontSize(28).text(BRAND.wordmark, left, 44, { continued: BRAND.wordmarkDot });
-    if (BRAND.wordmarkDot) doc.fillColor(ACCENT).text(".");
-    doc.moveDown(0.3).fillColor(SOFT).font("Helvetica").fontSize(8.5);
-    doc.text(SHOP_CITY);
+    // En-tête : logo officiel (ou logo texte) + coordonnées / « Facture » à droite
+    const logo = brandLogo();
+    if (logo) {
+      // Emblème (378 × 423) puis le nom (816 × 151), alignés sur leur centre.
+      const emblemH = 46;
+      const emblemW = (emblemH * 378) / 423;
+      const wordH = 19;
+      doc.image(logo.emblem, left, 40, { height: emblemH });
+      doc.image(logo.wordmark, left + emblemW + 8, 40 + (emblemH - wordH) / 2, { height: wordH });
+      doc.y = 40 + emblemH + 6;
+      doc.x = left;
+    } else {
+      doc.fillColor(INK).font("Helvetica-Bold").fontSize(28).text(BRAND.wordmark, left, 44, { continued: BRAND.wordmarkDot });
+      if (BRAND.wordmarkDot) doc.fillColor(ACCENT).text(".");
+      doc.moveDown(0.3);
+    }
+    doc.fillColor(SOFT).font("Helvetica").fontSize(8.5);
+    doc.text(SHOP_CITY, left);
     if (SHOP_WHATSAPP) doc.text(`WhatsApp ${SHOP_WHATSAPP}`);
 
     doc.fillColor(INK).font("Helvetica-Bold").fontSize(22).text("Facture", left, 48, { width, align: "right" });

@@ -29,4 +29,16 @@ describe("facture PDF", () => {
     expect(text).toContain("Parfum");
     expect(text).not.toMatch(/Ø|Ý@/);
   });
+
+  it("porte le logo officiel de la marque (images de l'emblème et du nom)", async () => {
+    const { renderInvoicePdf } = await import("./invoice-pdf");
+    const pdf = await renderInvoicePdf({
+      id: 2, number: 8, reference: "CMD-LOGO", createdAt: new Date(), paidAt: new Date(),
+      prenom: "Awa", nom: "Diop", email: "a@b.c", telephone: "770000000", adresse: "Rue 1", quartier: null, zone: null,
+      ville: "Dakar", country: "SN", livraison: "express", paiement: "wave", shippingWeight: 1, shippingRate: null,
+      subtotal: 60000, discount: 0, total: 60000, items: [{ productName: "Parfum", quantity: 1, price: 60000, selectedOptions: null }],
+    });
+    const images = (pdf.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length;
+    expect(images).toBeGreaterThanOrEqual(2);
+  });
 });

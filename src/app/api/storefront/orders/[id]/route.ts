@@ -35,8 +35,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     verifyOrderToken(order.id, req.nextUrl.searchParams.get("t")) ||
     (customer != null && order.customerId === customer.customerId);
 
-  // L'URL du reçu (même chiffré) ne sort jamais côté boutique.
-  const { paymentProofUrl, ...rest } = order;
+  // L'URL du reçu (même chiffré) et les champs internes (relances, archivage, identifiants de
+  // paiement, compte client) ne sortent jamais côté boutique.
+  const { paymentProofUrl, ...all } = order;
+  const rest = { ...all };
+  for (const key of ["paymentRef", "paymentReminderAt", "paymentReminderCount", "archivedAt", "source", "customerId"] as const) delete rest[key];
+  // Sans le lien signé (référence seule, ex. vue sur une capture d'écran) : rien qui identifie le
+  // client ni sa transaction, seulement l'état, les articles et les montants.
   const view = full
     ? rest
     : {
@@ -50,6 +55,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         notes: null,
         cityLatitude: null,
         cityLongitude: null,
+        paymentProofRef: null,
+        alertMessage: null,
       };
   return NextResponse.json({ order: { ...view, hasPaymentProof: !!paymentProofUrl, access: full ? "full" : "limited" } });
 }

@@ -17,10 +17,26 @@ const nextConfig: NextConfig = {
   // et ses fichiers de polices sont ajoutés au build autonome.
   serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
-    "/api/**/*": ["./node_modules/pdfkit/js/data/**/*"],
+    // + logo officiel de la facture PDF (lu sur le disque).
+    "/api/**/*": ["./node_modules/pdfkit/js/data/**/*", "./public/brand/**/*"],
   },
   // Ancienne page « Suivre ma commande » (référence + e-mail) : le suivi passe par
   // le lien signé ou par « Mon compte » (commandes de ce téléphone / du compte).
+  // Suivi de commande et factures : jamais d'adresse complète (avec le jeton ?t=) envoyée à un
+  // autre site, jamais d'indexation ni de copie en cache partagé.
+  async headers() {
+    const privatePage = [
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "Cache-Control", value: "private, no-store" },
+    ];
+    return [
+      { source: "/commande/:path*", headers: privatePage },
+      { source: "/api/invoice/:path*", headers: privatePage },
+      { source: "/api/storefront/orders/:path*", headers: privatePage },
+      { source: "/paypal/:path*", headers: privatePage },
+    ];
+  },
   async redirects() {
     return [{ source: "/suivi", destination: "/compte", permanent: false }];
   },
