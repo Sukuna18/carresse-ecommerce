@@ -8,11 +8,11 @@ describe("devise selon le pays", () => {
     expect(currencyForCountry(null)).toBe("XOF");
   });
 
-  it("euro en Europe, dollar ailleurs", () => {
+  it("dirham au Maroc, euro ailleurs", () => {
+    expect(currencyForCountry("MA")).toBe("MAD");
     expect(currencyForCountry("FR")).toBe("EUR");
-    expect(currencyForCountry("GB")).toBe("EUR");
-    expect(currencyForCountry("US")).toBe("USD");
-    expect(currencyForCountry("CN")).toBe("USD");
+    expect(currencyForCountry("US")).toBe("EUR");
+    expect(currencyForCountry("CN")).toBe("EUR");
   });
 });
 
@@ -24,7 +24,7 @@ describe("affichage des prix", () => {
   it("euro à parité fixe", () => {
     expect(n(formatIn(XOF_PER_EUR * 20, "EUR", 600))).toBe("20,00 €");
   });
-  it("dollar au taux réglé", () => {
-    expect(n(formatIn(6000, "USD", 600))).toContain("10,00");
+  it("dirham au taux réglé", () => {
+    expect(n(formatIn(6070, "MAD", 60.7))).toBe("100,00 DH");
   });
 });

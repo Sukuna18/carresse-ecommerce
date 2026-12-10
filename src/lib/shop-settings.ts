@@ -8,7 +8,7 @@ import type { PaymentFeeSettings } from "@/lib/payment-fees";
 /** Haut de l'accueil : photos qui défilent, ou une vidéo. */
 export type HeroMode = "carousel" | "video";
 
-export type ShopSettingsView = DeliverySettings & PaymentSettings & PaymentFeeSettings & { usdRate: number; heroMode: HeroMode };
+export type ShopSettingsView = DeliverySettings & PaymentSettings & PaymentFeeSettings & { usdRate: number; madRate: number; heroMode: HeroMode };
 
 function readMode(value: string): DeliveryMode {
   if (value === "per_kg") return BRAND.modules.importLogistics ? "per_kg" : "zones";
@@ -35,6 +35,7 @@ export async function getShopSettings(): Promise<ShopSettingsView> {
     fretDelay: row.fretDelay,
     defaultWeightKg: Number(row.defaultWeightKg),
     usdRate: Number(row.usdRate),
+    madRate: Number(row.madRate),
     heroMode: row.heroMode === "video" ? "video" : "carousel",
     deliveryMode: readMode(row.deliveryMode),
     deliveryZones: readZones(row.deliveryZones),

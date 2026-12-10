@@ -21,6 +21,7 @@ const schema = z.object({
   fretDelay: z.string().trim().min(1).max(60),
   defaultWeightKg: z.number().min(0.001).max(1000),
   usdRate: z.number().min(1).max(100_000),
+  madRate: z.number().min(1, "Taux du dirham invalide").max(100_000),
   heroMode: z.enum(["carousel", "video"]),
   deliveryMode: z.enum(["zones", "whatsapp", "per_kg"]),
   deliveryZones: z

@@ -9,6 +9,7 @@ import type { PaymentMethod, PaymentSettings } from "@/lib/payments";
 export type StorefrontSettings = DeliverySettings &
   PaymentSettings & {
     usdRate: number;
+    madRate: number;
     paypalFeePercent?: number;
     paypalFeeFixed?: number;
     country: string | null;
@@ -32,7 +33,7 @@ export default function CurrencySwitcher({ className = "" }: { className?: strin
   const currency = useCurrency();
 
   useEffect(() => {
-    if (settings) setDetected(settings.currency, settings.usdRate);
+    if (settings) setDetected(settings.currency, settings.madRate);
   }, [settings, setDetected]);
 
   return (

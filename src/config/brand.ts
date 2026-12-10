@@ -40,7 +40,7 @@ export const BRAND = {
   /** Indicatif utilisé pour les numéros à 9 chiffres (WhatsApp). */
   phoneCountryCode: "221",
   /** WhatsApp de la boutique (remplaçable par NEXT_PUBLIC_SHOP_WHATSAPP). */
-  whatsapp: "+221 77 589 67 31",
+  whatsapp: "+221 78 660 44 67",
   /** Adresse publique par défaut (remplaçable par NEXT_PUBLIC_APP_URL). */
   defaultUrl: "https://auracaresse.com",
 
@@ -65,7 +65,7 @@ export const BRAND = {
    * Modules activables selon le métier du client.
    * importLogistics : import depuis l'étranger (poids des produits, transport au kilo,
    *   lots d'import groupés dans Admin → Logistique). Désactivé : ni poids ni lots.
-   * currencySwitcher : affichage des prix en FCFA / € / $ selon le pays du visiteur.
+   * currencySwitcher : affichage des prix en FCFA / € / DH (Maroc) selon le pays du visiteur.
    */
   modules: {
     importLogistics: false,

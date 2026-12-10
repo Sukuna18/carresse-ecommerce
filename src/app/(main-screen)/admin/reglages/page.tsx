@@ -18,6 +18,7 @@ type Settings = {
   fretDelay: string;
   defaultWeightKg: number;
   usdRate: number;
+  madRate: number;
   deliveryMode: DeliveryMode;
   deliveryZones: DeliveryZone[];
   waveUrl: string | null;
@@ -48,6 +49,7 @@ type Draft = {
   fretDelay: string;
   defaultWeightG: string;
   usdRate: string;
+  madRate: string;
 };
 
 const KEY = "shop-settings";
@@ -70,6 +72,7 @@ function toDraft(s: Settings): Draft {
     fretDelay: s.fretDelay,
     defaultWeightG: String(Math.round(s.defaultWeightKg * 1000)),
     usdRate: String(s.usdRate),
+    madRate: String(s.madRate),
   };
 }
 
@@ -134,7 +137,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         defaultWeightKg: Math.max(1, num(draft.defaultWeightG) || 0) / 1000,
       });
     }
-    if (BRAND.modules.currencySwitcher && num(draft.usdRate) > 0) body.usdRate = num(draft.usdRate);
+    if (BRAND.modules.currencySwitcher && num(draft.madRate) > 0) body.madRate = num(draft.madRate);
     mutate(body);
   };
 
@@ -300,10 +303,10 @@ function SettingsForm({ settings }: { settings: Settings }) {
       {BRAND.modules.currencySwitcher ? (
         <Section title="Devises (affichage)">
           <Field
-            label="Taux du dollar : FCFA pour 1 $"
-            hint={`Affiche les prix en $ aux visiteurs hors zone FCFA/Europe. L'euro est à parité fixe (1 € = ${XOF_PER_EUR} FCFA). Le paiement reste en FCFA.`}
+            label="Taux du dirham : FCFA pour 1 DH"
+            hint={`Devises proposées : FCFA, euro et dirham (Maroc). Le dirham s'affiche d'office aux visiteurs du Maroc. L'euro est à parité fixe (1 € = ${XOF_PER_EUR} FCFA). Le paiement reste en FCFA.`}
           >
-            <TextInput inputMode="decimal" value={draft.usdRate} onChange={(e) => set({ usdRate: e.target.value.replace(/[^\d.,]/g, "") })} />
+            <TextInput inputMode="decimal" value={draft.madRate} onChange={(e) => set({ madRate: e.target.value.replace(/[^\d.,]/g, "") })} />
           </Field>
         </Section>
       ) : null}

@@ -105,7 +105,7 @@ save.mutate(body);
   Cela régénère les icônes, le favicon, les écrans de lancement iOS et `offline.html`.
 - Les fonctions optionnelles passent par `BRAND.modules` :
   - `importLogistics` : livraison au poids, lots d'import, poids des produits ;
-  - `currencySwitcher` : affichage en EUR / USD.
+  - `currencySwitcher` : affichage en EUR / DH (dirham, Maroc) ; taux du dirham dans Admin → Réglages.
 
 ### Paiements (`src/lib/payments.ts`)
 

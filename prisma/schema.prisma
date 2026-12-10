@@ -387,6 +387,8 @@ model ShopSettings {
   defaultWeightKg Decimal  @default(1) @db.Decimal(8, 3)
   /// Taux d'affichage : FCFA pour 1 dollar (l'euro est à parité fixe 655,957).
   usdRate         Decimal  @default(600) @db.Decimal(10, 3)
+  /// Affichage en dirham marocain : FCFA pour 1 DH (indicatif, réglable dans Admin → Réglages).
+  madRate         Decimal  @default(60.7) @db.Decimal(10, 3)
   /// Haut de l'accueil : "carousel" (photos qui défilent) | "video" (une vidéo).
   heroMode        String   @default("carousel")
   /// Frais PayPal ajoutés au total quand le client paie par PayPal : pourcentage + montant fixe (FCFA). 0 = sans frais.
