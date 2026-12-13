@@ -34,7 +34,7 @@ export const BRAND = {
   /** Description SEO par défaut. */
   description: "CARESSE, maison de beauté capillaire : soins pour cheveux tout en douceur. Commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
   /** Présentation courte (pied de page). */
-  about: "CARESSE, par AURA CARESSE : une maison de beauté qui célèbre la douceur et l’élégance. Caresse, l’art de sublimer la féminité.",
+  about: "Caresse incarne une vision intime et sensorielle de la beauté, où chaque création est une invitation à prendre soin de soi, à révéler sa féminité et à savourer l’élégance dans ses moindres détails.",
 
   /** Ville et pays (factures, étiquettes, pied de page). */
   city: "Dakar, Sénégal",
