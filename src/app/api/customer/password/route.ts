@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCustomer } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
 import { clientIp, memoryLimit, tooManyLogins } from "@/lib/rate-limit";
+import { endAllSessions } from "@/lib/sessions";
 
 export async function PUT(req: NextRequest) {
   const auth = await getCustomer(req);
@@ -30,6 +31,8 @@ export async function PUT(req: NextRequest) {
 
   const hashed = await bcrypt.hash(newPassword, 10);
   await prisma.customer.update({ where: { id: customer.id }, data: { password: hashed } });
+  // Les autres appareils (dont un éventuel voleur de session) sont déconnectés.
+  await endAllSessions("client", customer.id, auth.sid);
 
   return NextResponse.json({ message: "Mot de passe mis à jour" });
 }

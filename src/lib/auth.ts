@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { jwtKey } from "@/lib/jwt-secret";
+import { createSession, sessionActive } from "@/lib/sessions";
 
 export type JWTPayload = {
   userId: number;
@@ -9,13 +10,19 @@ export type JWTPayload = {
   role: string;
   nom: string;
   prenom: string;
+  /** Session en base (annulable) : sans elle, le jeton ne vaut rien. */
+  sid?: string;
 };
 
-export async function signToken(payload: JWTPayload): Promise<string> {
-  return await new SignJWT({ ...payload })
+const ADMIN_SESSION_DAYS = 7;
+
+/** Ouvre une session admin en base et rend le jeton signé qui la désigne. */
+export async function signToken(payload: Omit<JWTPayload, "sid">): Promise<string> {
+  const sid = await createSession("admin", payload.userId, ADMIN_SESSION_DAYS);
+  return await new SignJWT({ ...payload, sid })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(`${ADMIN_SESSION_DAYS}d`)
     .sign(jwtKey());
 }
 
@@ -25,6 +32,8 @@ export async function verifyToken(token: string): Promise<JWTPayload | null> {
     // Les jetons clients sont signés avec la même clé : seul un compte de
     // l'équipe (rôle connu + identifiant) ouvre l'admin.
     if (payload.role !== "ADMIN" || typeof payload.userId !== "number") return null;
+    // Déconnecté (ou ancien jeton sans session) : refusé, même si la signature est bonne.
+    if (!(await sessionActive("admin", payload.sid, payload.userId))) return null;
     return payload as unknown as JWTPayload;
   } catch {
     return null;

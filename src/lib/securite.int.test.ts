@@ -2,12 +2,20 @@ import bcrypt from "bcryptjs";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { createProduct, orderBody, setShopSettings } from "../../tests/factories";
-import { formRequest, jsonRequest, readJson } from "../../tests/helpers";
+import { formRequest, jsonRequest, readJson, request } from "../../tests/helpers";
 import { POST as adminLogin } from "@/app/api/auth/login/route";
 import { POST as customerLogin } from "@/app/api/customer/login/route";
 import { POST as register } from "@/app/api/customer/register/route";
 import { POST as placeOrder } from "@/app/api/storefront/orders/route";
 import { POST as upload } from "@/app/api/upload/route";
+import { POST as adminLogout } from "@/app/api/auth/logout/route";
+import { POST as customerLogout } from "@/app/api/customer/logout/route";
+import { PUT as changePassword } from "@/app/api/customer/password/route";
+import { GET as customerMe } from "@/app/api/customer/me/route";
+import { verifyAuth } from "@/lib/auth";
+import { signCustomerToken } from "@/lib/customer-auth";
+import { SignJWT } from "jose";
+import { jwtKey } from "@/lib/jwt-secret";
 
 async function admin() {
   return prisma.user.create({
@@ -124,5 +132,71 @@ describe("abus", () => {
     const form = new FormData();
     form.append("file", new File([new Uint8Array([1, 2, 3])], "x.png", { type: "image/png" }));
     expect((await upload(formRequest("/api/upload", form))).status).toBe(401);
+  });
+});
+
+/** Valeur du cookie posé par une réponse de connexion. */
+function cookieFrom(res: Response, name: string) {
+  return res.headers.get("set-cookie")?.match(new RegExp(`${name}=([^;]+)`))?.[1] ?? "";
+}
+
+describe("sessions annulables (comme jamal_nadir)", () => {
+  it("admin : après la déconnexion, le jeton copié ne vaut plus rien", async () => {
+    await admin();
+    const res = await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "Bon-mot-de-passe1" }));
+    const token = cookieFrom(res, "auth_token");
+    const withToken = () => request("/api/orders", { headers: { cookie: `auth_token=${token}` } });
+    expect(await verifyAuth(withToken())).not.toBeNull();
+    await adminLogout(withToken());
+    expect(await verifyAuth(withToken())).toBeNull();
+  });
+
+  it("admin : un ancien jeton sans session (signé avant ce changement) est refusé", async () => {
+    const old = await new SignJWT({ userId: 1, email: "a@test.local", role: "ADMIN", nom: "A", prenom: "A" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime("7d")
+      .sign(jwtKey());
+    expect(await verifyAuth(request("/api/orders", { headers: { cookie: `auth_token=${old}` } }))).toBeNull();
+  });
+
+  it("client : déconnexion, puis changement de mot de passe qui ferme les autres appareils", async () => {
+    const c = await prisma.customer.create({
+      data: { email: "awa@test.local", password: await bcrypt.hash("Secret-123", 4), nom: "D", prenom: "A", telephone: "771234567" },
+    });
+    const payload = { customerId: c.id, email: c.email, nom: c.nom, prenom: c.prenom };
+    const phone = await signCustomerToken(payload);
+    const laptop = await signCustomerToken(payload);
+    const me = (token: string) => customerMe(request("/api/customer/me", { headers: { cookie: `customer_token=${token}` } }));
+    expect((await me(phone)).status).toBe(200);
+
+    // Changement de mot de passe depuis le téléphone : l'ordinateur est déconnecté, pas le téléphone.
+    const change = await changePassword(
+      jsonRequest("/api/customer/password", { currentPassword: "Secret-123", newPassword: "Nouveau-456" }, "PUT", { cookie: `customer_token=${phone}` }),
+    );
+    expect(change.status).toBe(200);
+    expect((await me(laptop)).status).toBe(401);
+    expect((await me(phone)).status).toBe(200);
+
+    await customerLogout(request("/api/customer/logout", { method: "POST", headers: { cookie: `customer_token=${phone}` } }));
+    expect((await me(phone)).status).toBe(401);
+  });
+});
+
+describe("connexion : on ne devine pas quels e-mails existent", () => {
+  it("un e-mail inconnu prend autant de temps qu'un mauvais mot de passe", async () => {
+    await prisma.user.create({
+      data: { email: "chef@test.local", password: await bcrypt.hash("Bon-mot-de-passe1", 10), nom: "C", prenom: "C", role: "ADMIN" },
+    });
+    const time = async (email: string, ip: string) => {
+      const start = performance.now();
+      const res = await adminLogin(jsonRequest("/api/auth/login", { email, password: "faux" }, "POST", { "x-forwarded-for": ip }));
+      expect(res.status).toBe(401);
+      return performance.now() - start;
+    };
+    await time("inconnu@test.local", "1.1.1.0"); // prépare le hash bidon
+    const known = await time("chef@test.local", "1.1.1.1");
+    const unknown = await time("inconnu2@test.local", "1.1.1.2");
+    // Même coût bcrypt des deux côtés : l'inconnu ne répond pas en quelques millisecondes.
+    expect(unknown).toBeGreaterThan(known * 0.4);
   });
 });

@@ -512,3 +512,19 @@ model Notification {
 
   @@map("notifications")
 }
+
+/// Sessions ouvertes (admin et clients), comme jamal_nadir : le jeton signé porte l'identifiant `sid`,
+/// et la session n'est valable que tant que sa ligne existe. Déconnexion ou changement de mot de
+/// passe = ligne supprimée = jeton inutilisable, même volé.
+model AuthSession {
+  id        String   @id
+  /// "admin" | "client"
+  kind      String
+  /// User.id (admin) ou Customer.id (client)
+  subjectId Int
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([kind, subjectId])
+  @@map("auth_sessions")
+}

@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
 import { jwtKey } from "@/lib/jwt-secret";
+import { createSession, sessionActive } from "@/lib/sessions";
 
 export const CUSTOMER_COOKIE = "customer_token";
 
@@ -10,15 +11,20 @@ export type CustomerJWTPayload = {
   nom: string;
   prenom: string;
   type: "customer";
+  /** Session en base (annulable). */
+  sid?: string;
 };
 
+const CUSTOMER_SESSION_DAYS = 30;
+
 export async function signCustomerToken(
-  payload: Omit<CustomerJWTPayload, "type">,
+  payload: Omit<CustomerJWTPayload, "type" | "sid">,
 ): Promise<string> {
-  return await new SignJWT({ ...payload, type: "customer" })
+  const sid = await createSession("client", payload.customerId, CUSTOMER_SESSION_DAYS);
+  return await new SignJWT({ ...payload, type: "customer", sid })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("30d")
+    .setExpirationTime(`${CUSTOMER_SESSION_DAYS}d`)
     .sign(jwtKey());
 }
 
@@ -28,6 +34,7 @@ export async function verifyCustomerToken(
   try {
     const { payload } = await jwtVerify(token, jwtKey());
     if (payload.type !== "customer") return null;
+    if (!(await sessionActive("client", payload.sid, payload.customerId))) return null;
     return payload as unknown as CustomerJWTPayload;
   } catch {
     return null;

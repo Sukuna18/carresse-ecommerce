@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, CUSTOMER_COOKIE } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
+import { burnPasswordCheck } from "@/lib/dummy-hash";
 import { beginLoginAttempt, loginSucceeded, tooManyLogins } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
@@ -17,6 +18,7 @@ export async function POST(req: NextRequest) {
 
     const customer = await prisma.customer.findUnique({ where: { email: String(email).toLowerCase() } });
     if (!customer || !customer.actif) {
+      await burnPasswordCheck(String(password));
       return NextResponse.json({ message: "Identifiants invalides" }, { status: 401 });
     }
 

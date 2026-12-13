@@ -34,12 +34,33 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "Cache-Control", value: "private, no-store" },
     ];
+    // Politique de contenu (comme jamal_nadir), en production seulement (`next dev` a besoin d'eval).
+    // Scripts et connexions restent sur ce site : un script injecté ne peut ni charger du code
+    // d'ailleurs ni envoyer des données dehors. Stripe (carte) est la seule exception ; PayPal et Wave
+    // sont des redirections, pas des scripts. Les scripts « inline » restent nécessaires à Next.js.
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://js.stripe.com https://*.js.stripe.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://images.unsplash.com https://*.stripe.com",
+      "font-src 'self' data:",
+      "connect-src 'self' https://api.stripe.com",
+      "media-src 'self' blob:",
+      "frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+    ].join("; ");
+    const strict = process.env.NODE_ENV === "production";
     // Partout : HTTPS imposé, pas d'affichage dans la page d'un autre site (clickjacking de l'admin),
     // types de fichiers respectés, adresse des pages non transmise aux autres sites.
     const everywhere = [
       { key: "Strict-Transport-Security", value: "max-age=31536000" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
-      { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+      { key: "Content-Security-Policy", value: strict ? csp : "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
