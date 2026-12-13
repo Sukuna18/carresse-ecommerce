@@ -137,6 +137,17 @@ say "HTTPS (Caddy) pour $DOMAIN"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	encode zstd gzip
+	# Photos et vidéos de bannière servies directement depuis le disque (comme Aibea), sans passer par
+	# Next.js. Seuls uploads/ et videos/ sont exposés : les reçus (proofs/) ne le sont jamais.
+	@media path /files/uploads/* /files/videos/*
+	handle @media {
+		uri strip_prefix /files
+		root * /srv/shop/uploads
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
 	# Tout est stocké sur ce serveur (pas de Vercel Blob) : vidéos de bannière jusqu'à 80 Mo, le reste 20 Mo.
 	@video path /api/upload/video
 	request_body @video {
