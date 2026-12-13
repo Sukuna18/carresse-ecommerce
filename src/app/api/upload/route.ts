@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { storeFile } from "@/lib/storage";
+import { verifyAuth } from "@/lib/auth";
 
 const ALLOWED_EXT = ["jpg", "jpeg", "png", "webp", "avif", "gif"];
 const MAX_SIZE = 5 * 1024 * 1024; // 5 Mo
@@ -18,7 +19,8 @@ async function uploadOne(file: File): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  // L'accès admin est déjà garanti par le middleware (proxy.ts).
+  // Garde du proxy (proxy.ts) doublée ici : un envoi de fichier n'est jamais public.
+  if (!(await verifyAuth(req))) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
   try {
     const formData = await req.formData();
     const files = formData.getAll("file").filter((f): f is File => f instanceof File);

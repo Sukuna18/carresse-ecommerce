@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, CUSTOMER_COOKIE } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
+import { clientIp, memoryLimit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    // Création de comptes en rafale (robot) : 20 par heure et par IP.
+    if (!memoryLimit(`register:${clientIp(req)}`, 20, 60 * 60 * 1000)) {
+      return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
+    }
     const body = await req.json();
     const { nom, prenom, telephone, email, adresse, quartier, ville, password } = body;
 
@@ -14,8 +19,8 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    if (String(password).length < 6) {
-      return NextResponse.json({ message: "Mot de passe : 6 caractères minimum" }, { status: 400 });
+    if (String(password).length < 8) {
+      return NextResponse.json({ message: "Mot de passe : 8 caractères minimum" }, { status: 400 });
     }
 
     const existing = await prisma.customer.findUnique({ where: { email: email.toLowerCase() } });
@@ -49,9 +54,10 @@ export async function POST(req: NextRequest) {
       telephone: customer.telephone, adresse: customer.adresse, quartier: customer.quartier, ville: customer.ville,
     };
 
-    const response = NextResponse.json({ customer: safe, token }, { status: 201 });
+    const response = NextResponse.json({ customer: safe }, { status: 201 });
     response.cookies.set(CUSTOMER_COOKIE, token, {
-      httpOnly: false,
+      // Illisible par JavaScript : une faille XSS ne peut pas voler la session.
+      httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 30,

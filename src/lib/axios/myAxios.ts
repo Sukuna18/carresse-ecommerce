@@ -12,14 +12,9 @@ const myAxios: AxiosInstance = axios.create({
   timeout: 30000,
 });
 
+// La session admin voyage dans le cookie httpOnly « auth_token » (même origine), jamais lue par JavaScript.
 myAxios.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const authToken = Cookies.get("auth_token");
-    if (authToken) {
-      config.headers.Authorization = `Bearer ${authToken}`;
-    }
-    return config;
-  },
+  (config: InternalAxiosRequestConfig) => config,
   (error) => Promise.reject(error),
 );
 
@@ -32,10 +27,11 @@ myAxios.interceptors.response.use(
         const isLoginEndpoint = error.config?.url?.includes("/auth/login");
         if (!isLoginEndpoint) {
           toastMessage("Session expirée. Veuillez vous reconnecter.", "error");
-          Cookies.remove("auth_token");
           Cookies.remove("role");
           Cookies.remove("user");
-          window.location.href = "/auth/login";
+          void fetch("/api/auth/logout", { method: "POST" }).finally(() => {
+            window.location.href = "/auth/login";
+          });
         }
       } else if (status === 403) {
         toastMessage("Accès refusé.", "error");

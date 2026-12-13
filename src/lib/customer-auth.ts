@@ -1,9 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "senagro-erp-jwt-secret-fallback",
-);
+import { jwtKey } from "@/lib/jwt-secret";
 
 export const CUSTOMER_COOKIE = "customer_token";
 
@@ -22,14 +19,14 @@ export async function signCustomerToken(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
-    .sign(secret);
+    .sign(jwtKey());
 }
 
 export async function verifyCustomerToken(
   token: string,
 ): Promise<CustomerJWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, jwtKey());
     if (payload.type !== "customer") return null;
     return payload as unknown as CustomerJWTPayload;
   } catch {

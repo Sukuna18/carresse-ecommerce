@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { jwtSecret as secret } from "@/lib/jwt-secret";
 
 /**
  * Lien public et signé vers la facture PDF (partagé par WhatsApp / e-mail).
@@ -9,12 +10,6 @@ type Scope = "invoice" | "order" | "cart";
 /** Durée de validité d'un lien partagé. */
 const TTL_DAYS: Record<Scope, number> = { invoice: 90, order: 60, cart: 30 };
 
-function secret() {
-  const value = process.env.JWT_SECRET;
-  if (value) return value;
-  if (process.env.NODE_ENV === "production") throw new Error("JWT_SECRET manquant");
-  return "invoice-link-dev-secret";
-}
 
 function hmac(data: string) {
   return createHmac("sha256", secret()).update(data).digest("base64url").slice(0, 32);

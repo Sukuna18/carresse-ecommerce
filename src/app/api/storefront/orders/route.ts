@@ -3,6 +3,7 @@ import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { clientIp, memoryLimit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { getCustomer } from "@/lib/customer-auth";
 import { getShopSettings } from "@/lib/shop-settings";
@@ -52,6 +53,11 @@ const orderSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // Robot qui remplit la base de fausses commandes (et les téléphones d'alertes) : 30 par heure et par IP
+  // (large : beaucoup de téléphones partagent l'IP de l'opérateur).
+  if (!memoryLimit(`order:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
+    return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
+  }
   const customer = await getCustomer(req);
   const parsed = orderSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

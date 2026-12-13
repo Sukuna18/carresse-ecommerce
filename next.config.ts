@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 const root = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  // Ne pas annoncer la technologie du serveur (X-Powered-By: Next.js).
+  poweredByHeader: false,
   // Build autonome (image Docker construite par GitHub Actions) : server.js + le
   // strict nécessaire de node_modules, sans pnpm ni code source sur le serveur.
   // Pas sur Vercel : il empaquette lui-même les fonctions, et le build autonome
@@ -30,7 +32,19 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "Cache-Control", value: "private, no-store" },
     ];
+    // Partout : HTTPS imposé, pas d'affichage dans la page d'un autre site (clickjacking de l'admin),
+    // types de fichiers respectés, adresse des pages non transmise aux autres sites.
+    const everywhere = [
+      { key: "Strict-Transport-Security", value: "max-age=31536000" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+    ];
     return [
+      // En premier : les règles suivantes (pages privées) remplacent la même clé.
+      { source: "/:path*", headers: everywhere },
       { source: "/commande/:path*", headers: privatePage },
       { source: "/api/invoice/:path*", headers: privatePage },
       { source: "/api/storefront/orders/:path*", headers: privatePage },

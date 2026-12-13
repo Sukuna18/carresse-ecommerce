@@ -129,7 +129,7 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
             <input className={inputCls} value={reg.adresse} onChange={(e) => setReg((s) => ({ ...s, adresse: e.target.value }))} placeholder="Rue 10, Cité Keur Gorgui" />
           </div>
           <div>
-            <label className={labelCls}>Mot de passe * (6 caractères min.)</label>
+            <label className={labelCls}>Mot de passe * (8 caractères min.)</label>
             <input className={inputCls} type="password" value={reg.password} onChange={(e) => setReg((s) => ({ ...s, password: e.target.value }))} placeholder="••••••••" />
           </div>
           <SubmitBtn loading={loading} label="Créer mon compte" />

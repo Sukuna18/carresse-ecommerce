@@ -12,20 +12,18 @@ import { getDefaultAdminPath } from "@/lib/access-control";
 import { Btn, Field, TextInput } from "@/common/components/admin/kit";
 
 interface LoginResponse {
-  token: string;
   user: {
     userId: number;
     email: string;
     role: EcomRole;
     nom: string;
     prenom: string;
-    token: string;
   };
 }
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setUser, setRole, setToken } = useAuthStore();
+  const { setUser, setRole } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +31,6 @@ export default function LoginPage() {
 
   const { mutate: login, isPending } = useMutationApi<LoginResponse, { email: string; password: string }>("/auth/login", "POST", {
     onSuccess: (data) => {
-      setToken(data.token);
       setRole(data.user.role);
       setUser(data.user);
       Cookies.set("role", data.user.role, { expires: 7, path: "/" });

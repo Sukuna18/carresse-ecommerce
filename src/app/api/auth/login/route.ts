@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/auth";
 import bcrypt from "bcryptjs";
+import { loginAllowed, loginSucceeded, TOO_MANY_LOGINS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,6 +10,10 @@ export async function POST(req: NextRequest) {
 
     if (!email || !password) {
       return NextResponse.json({ message: "Email et mot de passe requis" }, { status: 400 });
+    }
+    // Force brute : quelques essais par compte et par IP, puis 15 minutes d'attente.
+    if (!loginAllowed(req, "admin", String(email))) {
+      return NextResponse.json(TOO_MANY_LOGINS, { status: 429 });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
@@ -22,6 +27,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Identifiants invalides" }, { status: 401 });
     }
 
+    loginSucceeded("admin", String(email));
     const token = await signToken({
       userId: user.id,
       email: user.email,
@@ -31,19 +37,18 @@ export async function POST(req: NextRequest) {
     });
 
     const response = NextResponse.json({
-      token,
       user: {
         userId: user.id,
         email: user.email,
         role: user.role,
         nom: user.nom,
         prenom: user.prenom,
-        token,
       },
     });
 
     response.cookies.set("auth_token", token, {
-      httpOnly: false,
+      // Illisible par JavaScript : une faille XSS ne peut pas voler la session.
+      httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,

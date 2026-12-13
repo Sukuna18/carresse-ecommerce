@@ -1,10 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "senagro-erp-jwt-secret-fallback"
-);
+import { jwtKey } from "@/lib/jwt-secret";
 
 export type JWTPayload = {
   userId: number;
@@ -19,12 +16,12 @@ export async function signToken(payload: JWTPayload): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(jwtKey());
 }
 
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, jwtKey());
     // Les jetons clients sont signés avec la même clé : seul un compte de
     // l'équipe (rôle connu + identifiant) ouvre l'admin.
     if (payload.role !== "ADMIN" || typeof payload.userId !== "number") return null;

@@ -2,17 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCustomer } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
+import { memoryLimit, TOO_MANY_LOGINS } from "@/lib/rate-limit";
 
 export async function PUT(req: NextRequest) {
   const auth = await getCustomer(req);
   if (!auth) return NextResponse.json({ message: "Non authentifié" }, { status: 401 });
 
+  // Deviner le mot de passe actuel depuis une session volée : 5 essais / 15 min.
+  if (!memoryLimit(`password:${auth.customerId}`, 5, 15 * 60 * 1000)) {
+    return NextResponse.json(TOO_MANY_LOGINS, { status: 429 });
+  }
   const { currentPassword, newPassword } = await req.json();
   if (!currentPassword || !newPassword) {
     return NextResponse.json({ message: "Mot de passe actuel et nouveau requis" }, { status: 400 });
   }
-  if (String(newPassword).length < 6) {
-    return NextResponse.json({ message: "Nouveau mot de passe : 6 caractères minimum" }, { status: 400 });
+  if (String(newPassword).length < 8) {
+    return NextResponse.json({ message: "Nouveau mot de passe : 8 caractères minimum" }, { status: 400 });
   }
 
   const customer = await prisma.customer.findUnique({ where: { id: auth.customerId } });

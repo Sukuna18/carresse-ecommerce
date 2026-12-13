@@ -352,7 +352,7 @@ function PasswordTab() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (form.newPassword !== form.confirm) return toastMessage("Les mots de passe ne correspondent pas", "error");
-    if (form.newPassword.length < 6) return toastMessage("6 caractères minimum", "error");
+    if (form.newPassword.length < 8) return toastMessage("8 caractères minimum", "error");
     setLoading(true);
     try {
       await customerAxios.put("/customer/password", {

@@ -1,0 +1,89 @@
+import bcrypt from "bcryptjs";
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { createProduct, orderBody, setShopSettings } from "../../tests/factories";
+import { formRequest, jsonRequest, readJson } from "../../tests/helpers";
+import { POST as adminLogin } from "@/app/api/auth/login/route";
+import { POST as customerLogin } from "@/app/api/customer/login/route";
+import { POST as register } from "@/app/api/customer/register/route";
+import { POST as placeOrder } from "@/app/api/storefront/orders/route";
+import { POST as upload } from "@/app/api/upload/route";
+
+async function admin() {
+  return prisma.user.create({
+    data: { email: "chef@test.local", password: await bcrypt.hash("Bon-mot-de-passe1", 4), nom: "C", prenom: "C", role: "ADMIN" },
+  });
+}
+
+describe("sécurité des connexions", () => {
+  it("cookie de session admin illisible par JavaScript, jeton absent de la réponse", async () => {
+    await admin();
+    const res = await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "Bon-mot-de-passe1" }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toMatch(/auth_token=.*HttpOnly/i);
+    const body = await readJson<Record<string, unknown> & { user: Record<string, unknown> }>(res);
+    expect(body.token).toBeUndefined();
+    expect(body.user.token).toBeUndefined();
+  });
+
+  it("admin : après 5 mauvais mots de passe, même le bon est refusé 15 minutes", async () => {
+    await admin();
+    for (let i = 0; i < 5; i++) {
+      const res = await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: `faux${i}` }));
+      expect(res.status).toBe(401);
+    }
+    const blocked = await adminLogin(jsonRequest("/api/auth/login", { email: "CHEF@test.local", password: "Bon-mot-de-passe1" }));
+    expect(blocked.status).toBe(429);
+  });
+
+  it("admin : une connexion réussie remet le compteur du compte à zéro", async () => {
+    await admin();
+    for (let i = 0; i < 4; i++) await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "faux" }));
+    expect((await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "Bon-mot-de-passe1" }))).status).toBe(200);
+    for (let i = 0; i < 4; i++) {
+      expect((await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "faux" }))).status).toBe(401);
+    }
+  });
+
+  it("client : force brute bloquée, cookie httpOnly", async () => {
+    await prisma.customer.create({
+      data: { email: "awa@test.local", password: await bcrypt.hash("Secret-123", 4), nom: "D", prenom: "A", telephone: "771234567" },
+    });
+    const ok = await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "Secret-123" }));
+    expect(ok.headers.get("set-cookie")).toMatch(/customer_token=.*HttpOnly/i);
+    expect((await readJson<Record<string, unknown>>(ok)).token).toBeUndefined();
+    for (let i = 0; i < 5; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "faux" }));
+    expect((await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "Secret-123" }))).status).toBe(429);
+  });
+
+  it("inscription : mot de passe de 8 caractères minimum", async () => {
+    const base = { nom: "D", prenom: "A", telephone: "771234567", email: "n@test.local" };
+    expect((await register(jsonRequest("/api/customer/register", { ...base, password: "1234567" }))).status).toBe(400);
+    expect((await register(jsonRequest("/api/customer/register", { ...base, password: "12345678" }))).status).toBe(201);
+  });
+});
+
+describe("abus", () => {
+  it("commandes en rafale depuis la même IP : refusées au-delà de 30 par heure", async () => {
+    await setShopSettings();
+    const product = await createProduct({ stock: 1000 });
+    const ip = { "x-forwarded-for": "41.82.1.1" };
+    for (let i = 0; i < 30; i++) {
+      const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", ip));
+      expect(res.status).toBe(201);
+    }
+    const blocked = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", ip));
+    expect(blocked.status).toBe(429);
+    // Un autre téléphone n'est pas touché.
+    const other = await placeOrder(
+      jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", { "x-forwarded-for": "41.82.1.2" }),
+    );
+    expect(other.status).toBe(201);
+  });
+
+  it("envoi de photo refusé sans session admin, même si le proxy était contourné", async () => {
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array([1, 2, 3])], "x.png", { type: "image/png" }));
+    expect((await upload(formRequest("/api/upload", form))).status).toBe(401);
+  });
+});

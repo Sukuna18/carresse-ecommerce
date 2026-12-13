@@ -76,6 +76,7 @@ const tables = await pglite.query<{ tablename: string }>(`SELECT tablename FROM 
 const truncate = `TRUNCATE ${tables.rows.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`;
 
 beforeEach(async () => {
+  (await import("@/lib/rate-limit")).resetLimits();
   resetTestState();
   await pglite.exec(truncate);
 });

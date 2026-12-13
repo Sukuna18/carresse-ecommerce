@@ -7,17 +7,14 @@ import {
   isKnownRole,
   isPublicStorefrontPath,
 } from "@/lib/access-control";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "ecommerce-perso-jwt-secret-change-me"
-);
+import { jwtKey } from "@/lib/jwt-secret";
 
 async function getAuthPayload(req: NextRequest) {
   const token = req.cookies.get("auth_token")?.value;
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, jwtKey());
     return payload as { role?: string };
   } catch {
     return null;

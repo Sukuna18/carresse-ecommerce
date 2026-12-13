@@ -62,7 +62,6 @@ export const useCustomerStore = create<CustomerStore>((set, get) => ({
       // ignore
     }
     Cookies.remove(CUSTOMER_DATA_COOKIE);
-    Cookies.remove("customer_token");
     set({ customer: null });
   },
 

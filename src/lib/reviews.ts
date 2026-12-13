@@ -2,7 +2,6 @@
  * Avis clients déposés depuis la fiche produit (repris de nadirbeauty) : sans compte,
  * donc limités et validés ; publiés seulement après validation dans Admin → Avis.
  */
-import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export const REVIEW_MAX_PHOTOS = 4;
@@ -11,34 +10,7 @@ export const REVIEW_MAX_PRENOM = 40;
 /** Avis en attente acceptés par heure, tous visiteurs confondus (garde-fou anti-spam). */
 const PENDING_PER_HOUR = 30;
 
-/** IP du visiteur (premier relais de X-Forwarded-For, posé par le proxy). */
-export function clientIp(req: NextRequest) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
-}
-
-/* Fenêtre en mémoire, par instance du serveur. */
-const hits = new Map<string, number[]>();
-
-/** true si l'action est permise (max fois par fenêtre), et la compte. */
-export function memoryLimit(key: string, max: number, windowMs: number) {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((at) => now - at < windowMs);
-  if (recent.length >= max) {
-    hits.set(key, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  if (hits.size > 5000) {
-    for (const [k, list] of hits) if (list.every((at) => now - at >= windowMs)) hits.delete(k);
-  }
-  return true;
-}
-
-/** Pour les tests. */
-export function resetReviewLimits() {
-  hits.clear();
-}
+export { clientIp, memoryLimit, resetLimits as resetReviewLimits } from "@/lib/rate-limit";
 
 /** Trop d'avis en attente déposés cette dernière heure (tous visiteurs) ? */
 export async function tooManyPendingReviews() {
