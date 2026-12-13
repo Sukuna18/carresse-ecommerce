@@ -137,7 +137,13 @@ say "HTTPS (Caddy) pour $DOMAIN"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	encode zstd gzip
-	request_body {
+	# Tout est stocké sur ce serveur (pas de Vercel Blob) : vidéos de bannière jusqu'à 80 Mo, le reste 20 Mo.
+	@video path /api/upload/video
+	request_body @video {
+		max_size 100MB
+	}
+	@other not path /api/upload/video
+	request_body @other {
 		max_size 20MB
 	}
 	reverse_proxy 127.0.0.1:3000
