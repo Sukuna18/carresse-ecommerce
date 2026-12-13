@@ -29,6 +29,8 @@ export const BRAND = {
   monogram: "C",
   /** Accroche (page d'accueil, écran de lancement, partage). */
   tagline: "Un souffle d’amour sur vos cheveux",
+  /** Phrase sous le nom sur l'écran de lancement de l'app (iPhone/iPad) ; sinon l'accroche. */
+  splashTagline: "Caresse, l’art de sublimer la féminité.",
   /** Description SEO par défaut. */
   description: "CARESSE, maison de beauté capillaire : soins pour cheveux tout en douceur. Commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
   /** Présentation courte (pied de page). */

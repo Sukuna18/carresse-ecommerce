@@ -77,7 +77,7 @@ const shopSplash = (w) => {
        ${mark(logo * 0.85, EMBLEM ? GOLD : "#fff", ACCENT)}
      </div>
      ${word(logo, EMBLEM ? GOLD : INK, `margin-top:${Math.round(logo * 0.42)}px`, w * 0.55)}
-     <div style="margin-top:${Math.round(logo * 0.18)}px;max-width:${Math.round(w * 0.8)}px;color:${INK};opacity:.6;font-weight:500;font-size:${Math.round(logo * 0.2)}px">${esc(BRAND.tagline)}</div>`,
+     <div style="margin-top:${Math.round(logo * 0.18)}px;max-width:${Math.round(w * 0.8)}px;color:${INK};opacity:.6;font-weight:500;font-size:${Math.round(logo * 0.2)}px">${esc(BRAND.splashTagline ?? BRAND.tagline)}</div>`,
     SHOP_BG,
   );
 };
