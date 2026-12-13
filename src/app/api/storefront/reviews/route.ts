@@ -10,9 +10,13 @@ const TOO_MANY = { message: "Trop d'envois pour le moment, réessayez plus tard.
  */
 export async function POST(req: NextRequest) {
   try {
-    if (!memoryLimit(`review:${clientIp(req)}`, 5, 60 * 60 * 1000)) return NextResponse.json(TOO_MANY, { status: 429 });
+    // IP partagée par tous les clients Orange : plafond IP haut, et 5 avis / heure par visiteuse
+    // (IP + prénom). Le garde-fou global (avis en attente par heure) reste en dessous.
+    if (!memoryLimit(`review:${clientIp(req)}`, 100, 60 * 60 * 1000)) return NextResponse.json(TOO_MANY, { status: 429 });
     const input = parseReview(await req.json().catch(() => null));
     if (typeof input === "string") return NextResponse.json({ message: input }, { status: 400 });
+    const visitor = `${clientIp(req)}:${input.prenom.trim().toLowerCase()}`;
+    if (!memoryLimit(`review:visitor:${visitor}`, 5, 60 * 60 * 1000)) return NextResponse.json(TOO_MANY, { status: 429 });
 
     const product = await prisma.product.findUnique({ where: { slug: input.productSlug }, select: { disabled: true } });
     if (!product || product.disabled) return NextResponse.json({ message: "Produit introuvable" }, { status: 404 });

@@ -12,7 +12,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * position GPS et autres métadonnées retirées avant publication.
  */
 export async function POST(req: NextRequest) {
-  if (!memoryLimit(`review-photo:${clientIp(req)}`, 12, 60 * 60 * 1000)) {
+  if (!memoryLimit(`review-photo:${clientIp(req)}`, 300, 60 * 60 * 1000)) {
     return NextResponse.json({ message: "Trop d'envois pour le moment, réessayez plus tard." }, { status: 429 });
   }
   try {

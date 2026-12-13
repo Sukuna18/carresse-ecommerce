@@ -64,21 +64,42 @@ describe("sécurité des connexions", () => {
 });
 
 describe("abus", () => {
-  it("commandes en rafale depuis la même IP : refusées au-delà de 30 par heure", async () => {
+  it("Orange : 60 clientes derrière la même IP commandent sans être bloquées", async () => {
     await setShopSettings();
     const product = await createProduct({ stock: 1000 });
-    const ip = { "x-forwarded-for": "41.82.1.1" };
-    for (let i = 0; i < 30; i++) {
-      const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", ip));
+    const orange = { "x-forwarded-for": "41.82.1.1" };
+    for (let i = 0; i < 60; i++) {
+      const phone = `77${String(1000000 + i)}`;
+      const res = await placeOrder(
+        jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone: phone }), "POST", orange),
+      );
       expect(res.status).toBe(201);
     }
-    const blocked = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", ip));
+  });
+
+  it("même numéro de téléphone : refusé au-delà de 10 commandes par heure, quel que soit le format", async () => {
+    await setShopSettings();
+    const product = await createProduct({ stock: 1000 });
+    const formats = ["771234567", "77 123 45 67", "+221 77 123 45 67", "00221771234567"];
+    for (let i = 0; i < 10; i++) {
+      const telephone = formats[i % formats.length];
+      const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone })));
+      expect(res.status).toBe(201);
+    }
+    const blocked = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone: "771234567" })));
     expect(blocked.status).toBe(429);
-    // Un autre téléphone n'est pas touché.
-    const other = await placeOrder(
-      jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }]), "POST", { "x-forwarded-for": "41.82.1.2" }),
-    );
-    expect(other.status).toBe(201);
+  });
+
+  it("connexion : une cliente bloquée ne bloque pas les autres de la même IP", async () => {
+    for (const email of ["a@test.local", "b@test.local"]) {
+      await prisma.customer.create({
+        data: { email, password: await bcrypt.hash("Secret-123", 4), nom: "D", prenom: "A", telephone: "771234567" },
+      });
+    }
+    const orange = { "x-forwarded-for": "41.82.1.1" };
+    for (let i = 0; i < 6; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "a@test.local", password: "faux" }, "POST", orange));
+    const other = await customerLogin(jsonRequest("/api/customer/login", { email: "b@test.local", password: "Secret-123" }, "POST", orange));
+    expect(other.status).toBe(200);
   });
 
   it("envoi de photo refusé sans session admin, même si le proxy était contourné", async () => {

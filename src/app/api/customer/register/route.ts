@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, CUSTOMER_COOKIE } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
-import { clientIp, memoryLimit, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
+import { ipCeilingAllowed, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
-    // Création de comptes en rafale (robot) : 20 par heure et par IP.
-    if (!memoryLimit(`register:${clientIp(req)}`, 20, 60 * 60 * 1000)) {
+    // Création de comptes en rafale (robot) : plafond IP très haut (IP partagée chez Orange).
+    if (!ipCeilingAllowed(req, "register")) {
       return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
     }
     const body = await req.json();

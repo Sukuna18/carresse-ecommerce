@@ -46,13 +46,15 @@ describe("avis clients", () => {
     expect(saved.approved).toBe(false); // jamais publié directement
   });
 
-  it("5 avis par heure et par visiteur", async () => {
+  it("5 avis par heure et par visiteuse, sans bloquer les autres clientes derrière la même IP (Orange)", async () => {
     const product = await createProduct();
     const statuses: number[] = [];
     for (let i = 0; i < 6; i += 1) {
       statuses.push((await POST(jsonRequest("/x", { productSlug: product.slug, prenom: "A", rating: 5, body: "x" }, "POST", ip(5)))).status);
     }
     expect(statuses).toEqual([201, 201, 201, 201, 201, 429]);
+    // Une autre cliente, même adresse IP d'opérateur : acceptée.
+    expect((await POST(jsonRequest("/x", { productSlug: product.slug, prenom: "Fatou", rating: 5, body: "x" }, "POST", ip(5)))).status).toBe(201);
   });
 
   it("photos : vraies images seulement, position GPS retirée, 5 Mo maximum", async () => {
