@@ -16,8 +16,10 @@ set -euo pipefail
 VPS="${1:?Usage : install.sh root@<IP> <domaine> <email admin>}"
 DOMAIN="${2:?domaine manquant (ex. boutique.com)}"
 ADMIN_EMAIL="${3:?email admin manquant}"
-: "${GHCR_USER:?GHCR_USER manquant (compte GitHub propriétaire du dépôt)}"
-: "${GHCR_TOKEN:?GHCR_TOKEN manquant (jeton GitHub classique avec read:packages)}"
+# GHCR_USER / GHCR_TOKEN : facultatifs si l'image a déjà été construite sur le serveur
+# (docker build -t ghcr.io/<compte>/<dépôt>:latest) ; nécessaires pour les mises à jour automatiques.
+GHCR_USER="${GHCR_USER:-}"
+GHCR_TOKEN="${GHCR_TOKEN:-}"
 cd "$(dirname "$0")/../.."
 
 # Image publiée par GitHub Actions : ghcr.io/<compte>/<dépôt> (en minuscules).
@@ -86,10 +88,16 @@ else
   say "Secrets existants conservés (/srv/shop/shop.env)"
 fi
 
-say "Connexion au registre GitHub (GHCR)"
-echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
-chmod 600 /root/.docker/config.json
-docker pull -q "$IMAGE:latest" >/dev/null
+if [ -n "$GHCR_TOKEN" ]; then
+  say "Connexion au registre GitHub (GHCR)"
+  echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
+  chmod 600 /root/.docker/config.json
+  docker pull -q "$IMAGE:latest" >/dev/null
+elif docker image inspect "$IMAGE:latest" >/dev/null 2>&1; then
+  say "Image construite sur ce serveur (sans registre : mises à jour automatiques après docker login ghcr.io)"
+else
+  echo "✗ Ni GHCR_TOKEN ni image locale $IMAGE:latest" >&2; exit 1
+fi
 
 if ! grep -q '^VAPID_PUBLIC_KEY=' /srv/shop/shop.env; then
   say "Clés des notifications push (VAPID)"
