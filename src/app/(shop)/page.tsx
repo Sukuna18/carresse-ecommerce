@@ -5,7 +5,7 @@ import StorefrontHome from "@/common/components/shop/StorefrontHome";
 export const metadata: Metadata = {
   title: { absolute: `${BRAND.name} — ${BRAND.tagline}` },
   alternates: { canonical: "/" },
-  description: "Nouveautés, promos et catégories : commandez en quelques clics et suivez votre colis.",
+  description: BRAND.description,
 };
 
 export default function HomePage() {
