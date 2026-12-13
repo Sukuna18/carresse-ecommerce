@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, CUSTOMER_COOKIE } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
-import { loginAllowed, loginSucceeded, TOO_MANY_LOGINS } from "@/lib/rate-limit";
+import { beginLoginAttempt, loginSucceeded, tooManyLogins } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,9 +10,10 @@ export async function POST(req: NextRequest) {
     if (!email || !password) {
       return NextResponse.json({ message: "Email et mot de passe requis" }, { status: 400 });
     }
-    if (!loginAllowed(req, "client", String(email))) {
-      return NextResponse.json(TOO_MANY_LOGINS, { status: 429 });
-    }
+    // Force brute, comme jamal_nadir : blocage par appareil (e-mail + IP), jamais du compte partout.
+    const { lockedFor, delayMs } = beginLoginAttempt(req, "client", String(email));
+    if (lockedFor > 0) return NextResponse.json(tooManyLogins(lockedFor), { status: 429 });
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
 
     const customer = await prisma.customer.findUnique({ where: { email: String(email).toLowerCase() } });
     if (!customer || !customer.actif) {
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Identifiants invalides" }, { status: 401 });
     }
 
-    loginSucceeded("client", String(email));
+    loginSucceeded(req, "client", String(email));
     const token = await signCustomerToken({
       customerId: customer.id,
       email: customer.email,

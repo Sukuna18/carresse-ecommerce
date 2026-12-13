@@ -3,7 +3,7 @@ import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { HOUR, ipCeilingAllowed, memoryLimit, phoneKey, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
+import { clientIp, HOUR, memoryLimit, phoneKey, TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { getCustomer } from "@/lib/customer-auth";
 import { getShopSettings } from "@/lib/shop-settings";
@@ -53,9 +53,9 @@ const orderSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  // Robot qui remplit la base de fausses commandes (et les téléphones d'alertes) : plafond IP très
-  // haut (IP partagée par tous les clients Orange), puis limite par numéro de téléphone plus bas.
-  if (!ipCeilingAllowed(req, "order")) {
+  // Robot qui remplit la base de fausses commandes (et les téléphones d'alertes), comme jamal_nadir :
+  // la vraie limite est par numéro ; l'IP n'est qu'un filet large (IP partagée chez Orange).
+  if (!memoryLimit(`order:ip:${clientIp(req)}`, 120, HOUR)) {
     return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
   }
   const customer = await getCustomer(req);
@@ -68,8 +68,8 @@ export async function POST(req: NextRequest) {
     );
   }
   const body = parsed.data;
-  // Même numéro : 10 commandes par heure, largement assez pour un vrai client.
-  if (!memoryLimit(`order:phone:${phoneKey(body.telephone)}`, 10, HOUR)) {
+  // Même numéro : 6 commandes par heure.
+  if (!memoryLimit(`order:phone:${phoneKey(body.telephone)}`, 6, HOUR)) {
     return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });
   }
   const settings = await getShopSettings();

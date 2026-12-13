@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCustomer } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
-import { memoryLimit, TOO_MANY_LOGINS } from "@/lib/rate-limit";
+import { clientIp, memoryLimit, tooManyLogins } from "@/lib/rate-limit";
 
 export async function PUT(req: NextRequest) {
   const auth = await getCustomer(req);
   if (!auth) return NextResponse.json({ message: "Non authentifié" }, { status: 401 });
 
-  // Deviner le mot de passe actuel depuis une session volée : 5 essais / 15 min.
-  if (!memoryLimit(`password:${auth.customerId}`, 5, 15 * 60 * 1000)) {
-    return NextResponse.json(TOO_MANY_LOGINS, { status: 429 });
+  // Deviner le mot de passe actuel depuis une session volée : 10 essais / 15 min par compte + IP.
+  if (!memoryLimit(`password:${auth.customerId}:${clientIp(req)}`, 10, 15 * 60 * 1000)) {
+    return NextResponse.json(tooManyLogins(15), { status: 429 });
   }
   const { currentPassword, newPassword } = await req.json();
   if (!currentPassword || !newPassword) {

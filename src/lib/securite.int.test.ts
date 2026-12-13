@@ -26,7 +26,7 @@ describe("sécurité des connexions", () => {
     expect(body.user.token).toBeUndefined();
   });
 
-  it("admin : après 5 mauvais mots de passe, même le bon est refusé 15 minutes", async () => {
+  it("admin : après 5 mauvais mots de passe depuis cet appareil, même le bon y est refusé 15 minutes", async () => {
     await admin();
     for (let i = 0; i < 5; i++) {
       const res = await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: `faux${i}` }));
@@ -45,6 +45,23 @@ describe("sécurité des connexions", () => {
     }
   });
 
+  it("admin : un inconnu ne peut pas bloquer la propriétaire du compte depuis un autre appareil", async () => {
+    await admin();
+    const attacker = { "x-forwarded-for": "102.164.1.1" };
+    for (let i = 0; i < 8; i++) await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "faux" }, "POST", attacker));
+    expect((await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "Bon-mot-de-passe1" }, "POST", attacker))).status).toBe(429);
+    const owner = { "x-forwarded-for": "41.82.9.9" };
+    expect((await adminLogin(jsonRequest("/api/auth/login", { email: "chef@test.local", password: "Bon-mot-de-passe1" }, "POST", owner))).status).toBe(200);
+  });
+
+  it("admin : une IP qui essaie beaucoup de comptes est arrêtée après 20 essais", async () => {
+    const ip = { "x-forwarded-for": "102.164.2.2" };
+    for (let i = 0; i < 20; i++) {
+      expect((await adminLogin(jsonRequest("/api/auth/login", { email: `x${i}@test.local`, password: "faux" }, "POST", ip))).status).toBe(401);
+    }
+    expect((await adminLogin(jsonRequest("/api/auth/login", { email: "y@test.local", password: "faux" }, "POST", ip))).status).toBe(429);
+  });
+
   it("client : force brute bloquée, cookie httpOnly", async () => {
     await prisma.customer.create({
       data: { email: "awa@test.local", password: await bcrypt.hash("Secret-123", 4), nom: "D", prenom: "A", telephone: "771234567" },
@@ -52,7 +69,7 @@ describe("sécurité des connexions", () => {
     const ok = await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "Secret-123" }));
     expect(ok.headers.get("set-cookie")).toMatch(/customer_token=.*HttpOnly/i);
     expect((await readJson<Record<string, unknown>>(ok)).token).toBeUndefined();
-    for (let i = 0; i < 5; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "faux" }));
+    for (let i = 0; i < 10; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "faux" }));
     expect((await customerLogin(jsonRequest("/api/customer/login", { email: "awa@test.local", password: "Secret-123" }))).status).toBe(429);
   });
 
@@ -77,11 +94,11 @@ describe("abus", () => {
     }
   });
 
-  it("même numéro de téléphone : refusé au-delà de 10 commandes par heure, quel que soit le format", async () => {
+  it("même numéro de téléphone : refusé au-delà de 6 commandes par heure, quel que soit le format", async () => {
     await setShopSettings();
     const product = await createProduct({ stock: 1000 });
     const formats = ["771234567", "77 123 45 67", "+221 77 123 45 67", "00221771234567"];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 6; i++) {
       const telephone = formats[i % formats.length];
       const res = await placeOrder(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone })));
       expect(res.status).toBe(201);
@@ -97,7 +114,8 @@ describe("abus", () => {
       });
     }
     const orange = { "x-forwarded-for": "41.82.1.1" };
-    for (let i = 0; i < 6; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "a@test.local", password: "faux" }, "POST", orange));
+    for (let i = 0; i < 11; i++) await customerLogin(jsonRequest("/api/customer/login", { email: "a@test.local", password: "faux" }, "POST", orange));
+    expect((await customerLogin(jsonRequest("/api/customer/login", { email: "a@test.local", password: "Secret-123" }, "POST", orange))).status).toBe(429);
     const other = await customerLogin(jsonRequest("/api/customer/login", { email: "b@test.local", password: "Secret-123" }, "POST", orange));
     expect(other.status).toBe(200);
   });
