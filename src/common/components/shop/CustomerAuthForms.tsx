@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2 } from "lucide-react";
 import customerAxios from "@/lib/axios/customerAxios";
 import { useCustomerStore, type Customer } from "@/store/useCustomerStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
@@ -14,7 +14,7 @@ const labelCls = "mb-1 block text-[0.72rem] font-semibold text-stone-600";
 export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => void }) {
   // Exemple de prénom / nom dans les champs vides, tiré au hasard.
   const sample = useSampleName();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [loading, setLoading] = useState(false);
   const setAuth = useCustomerStore((s) => s.setAuth);
   const loadFavorites = useFavoritesStore((s) => s.load);
@@ -48,6 +48,26 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
     handleAuth("/customer/login", login);
   };
 
+  // « Mot de passe oublié » (comme nadirbeauty) : un lien d'une heure part par e-mail.
+  // Même message que le compte existe ou non.
+  const [forgotEmail, setForgotEmail] = useState("");
+  const submitForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) return toastMessage("Indiquez votre e-mail", "error");
+    setLoading(true);
+    try {
+      await customerAxios.post("/customer/password/forgot", { email: forgotEmail.trim() });
+      toastMessage("Si un compte existe avec cet e-mail, vous allez recevoir un lien pour choisir un nouveau mot de passe.", "success");
+      setLogin((s) => ({ ...s, email: forgotEmail.trim() }));
+      setMode("login");
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "Une erreur est survenue";
+      toastMessage(msg, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const submitRegister = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reg.prenom || !reg.nom || !reg.telephone || !reg.email || !reg.password) {
@@ -59,6 +79,7 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
   return (
     <div>
       {/* Onglets */}
+      {mode !== "forgot" && (
       <div className="mb-5 flex rounded-md bg-stone-100 p-1">
         <button
           onClick={() => setMode("login")}
@@ -79,8 +100,36 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
           Créer un compte
         </button>
       </div>
+      )}
 
-      {mode === "login" ? (
+      {mode === "forgot" ? (
+        <form onSubmit={submitForgot} className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setMode("login")}
+            className="flex min-h-11 items-center gap-1 text-[0.82rem] font-bold text-shop-accent"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Retour à la connexion
+          </button>
+          <div>
+            <p className="mb-1 text-sm font-bold text-shop-ink">Mot de passe oublié</p>
+            <p className="text-[0.8rem] text-stone-500">Nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
+          </div>
+          <div>
+            <label className={labelCls}>Email</label>
+            <input
+              className={inputCls}
+              type="email"
+              autoComplete="email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder="vous@email.com"
+            />
+          </div>
+          <SubmitBtn loading={loading} label="Envoyer le lien" />
+        </form>
+      ) : mode === "login" ? (
         <form onSubmit={submitLogin} className="space-y-4">
           <div>
             <label className={labelCls}>Email</label>
@@ -102,6 +151,16 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
               placeholder="••••••••"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setForgotEmail(login.email);
+              setMode("forgot");
+            }}
+            className="-mt-1 block min-h-9 w-full text-right text-[0.8rem] font-bold text-shop-accent"
+          >
+            Mot de passe oublié ?
+          </button>
           <SubmitBtn loading={loading} label="Se connecter" />
         </form>
       ) : (

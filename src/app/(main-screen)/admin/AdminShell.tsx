@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FolderOpen,
   Home,
+  KeyRound,
   Image as ImageIcon,
   LogOut,
   Package,
@@ -169,6 +170,13 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           <ExternalLink className="h-[19px] w-[19px]" strokeWidth={1.9} />
           Voir la boutique
         </a>
+        <Link
+          href="/admin/password"
+          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.92rem] font-semibold text-[#57534E] transition-colors hover:bg-[#F6F4F2] hover:text-[#1C1917]"
+        >
+          <KeyRound className="h-[19px] w-[19px]" strokeWidth={1.9} />
+          Mot de passe
+        </Link>
         <button
           type="button"
           onClick={() => setLogoutOpen(true)}

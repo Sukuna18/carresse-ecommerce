@@ -541,3 +541,17 @@ model AdminOtp {
 
   @@map("admin_otps")
 }
+
+/// « Mot de passe oublié » (client) : lien d'une heure, à usage unique. Seule l'empreinte
+/// (sha256) du jeton est gardée : la base seule ne permet pas de changer un mot de passe.
+model PasswordReset {
+  id         Int       @id @default(autoincrement())
+  customerId Int
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId])
+  @@map("password_resets")
+}
