@@ -28,13 +28,13 @@ export const BRAND = {
   /** Lettre(s) de l'icône d'app (« m. »). */
   monogram: "C",
   /** Accroche (page d'accueil, écran de lancement, partage). */
-  tagline: "Un souffle d’amour sur vos cheveux",
+  tagline: "L’art de sublimer la féminité",
   /** Phrase sous le nom sur l'écran de lancement de l'app (iPhone/iPad) ; sinon l'accroche. */
   splashTagline: "Caresse, l’art de sublimer la féminité.",
   /** Description SEO par défaut. */
   description: "CARESSE, maison de beauté capillaire : soins pour cheveux tout en douceur. Commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
   /** Présentation courte (pied de page). */
-  about: "CARESSE, par AURA CARESSE : une maison de beauté qui célèbre la féminité, la douceur et l’élégance. Un souffle d’amour sur vos cheveux, livré chez vous.",
+  about: "CARESSE, par AURA CARESSE : une maison de beauté qui célèbre la douceur et l’élégance. Caresse, l’art de sublimer la féminité.",
 
   /** Ville et pays (factures, étiquettes, pied de page). */
   city: "Dakar, Sénégal",
