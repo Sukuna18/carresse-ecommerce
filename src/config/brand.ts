@@ -32,7 +32,7 @@ export const BRAND = {
   /** Phrase sous le nom sur l'écran de lancement de l'app (iPhone/iPad) ; sinon l'accroche. */
   splashTagline: "Caresse, l’art de sublimer la féminité.",
   /** Description SEO par défaut. */
-  description: "CARESSE, maison de beauté capillaire : soins pour cheveux tout en douceur. Commandez en quelques clics, payez par Wave, Orange Money ou carte, livraison rapide.",
+  description: "Caresse, l’art de sublimer la féminité : une beauté intime et sensorielle pour prendre soin de soi. Payez par Wave, PayPal ou à la livraison.",
   /** Présentation courte (pied de page). */
   about: "Caresse incarne une vision intime et sensorielle de la beauté, où chaque création est une invitation à prendre soin de soi, à révéler sa féminité et à savourer l’élégance dans ses moindres détails.",
 
