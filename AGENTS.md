@@ -152,6 +152,12 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 - **Limites d'essais** (`src/lib/rate-limit.ts`) : au Sénégal, presque tous les clients Orange ont la
   **même adresse IP**. On bloque l'appareil (e-mail + IP) ou le numéro de téléphone, jamais un compte
   partout ni une IP avec une limite basse.
+- **Mots de passe** : l'admin change le sien dans Admin → Mot de passe (menu ; 12 caractères min.,
+  ses autres appareils déconnectés). Côté client, « Mot de passe oublié ? » sous la connexion envoie un
+  lien d'une heure, à usage unique (`src/lib/password-reset.ts`, page `/compte/nouveau-mot-de-passe`) ;
+  même réponse que le compte existe ou non ; toutes les sessions du compte sont fermées après le
+  changement. Il faut l'envoi d'e-mails configuré. Créer un autre admin : `create-admin.mjs` sur le
+  serveur ; s'il n'est pas `ADMIN_EMAIL`, il reçoit son code de connexion dans sa propre boîte.
 
 ### Commandes côté admin (`src/lib/order-admin.ts`, comme nadirbeauty)
 
