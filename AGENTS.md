@@ -141,6 +141,18 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 
 `quoteDelivery()` est la seule source du prix de livraison.
 
+### Sécurité des connexions (comme jamal_nadir)
+
+- **Connexion admin en deux étapes** (`src/lib/admin-otp.ts`) : après le mot de passe, un code à
+  6 chiffres part par e-mail (10 minutes, 5 essais, gardé haché). « Se souvenir de cet appareil »
+  pose un cookie signé de 30 jours qui évite le code sur cet appareil. Active seulement si l'envoi
+  d'e-mails est configuré (sinon, mot de passe seul). Destinataire : voir `.env.example`.
+- **Sessions annulables** (`src/lib/sessions.ts`) : le jeton (cookie httpOnly) porte un `sid` qui doit
+  exister en base. Déconnexion ou changement de mot de passe = session supprimée.
+- **Limites d'essais** (`src/lib/rate-limit.ts`) : au Sénégal, presque tous les clients Orange ont la
+  **même adresse IP**. On bloque l'appareil (e-mail + IP) ou le numéro de téléphone, jamais un compte
+  partout ni une IP avec une limite basse.
+
 ### Commandes côté admin (`src/lib/order-admin.ts`, comme nadirbeauty)
 
 - **Une seule fonction, `applyOrderAction()`**, pour la fiche et les actions groupées : payée /

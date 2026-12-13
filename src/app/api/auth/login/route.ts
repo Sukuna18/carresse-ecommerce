@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signToken } from "@/lib/auth";
 import bcrypt from "bcryptjs";
+import { adminSessionResponse } from "@/lib/admin-session";
+import { isTrustedDevice, maskEmail, otpAvailable, otpRecipient, startAdminOtp, TRUSTED_DEVICE_COOKIE } from "@/lib/admin-otp";
 import { burnPasswordCheck } from "@/lib/dummy-hash";
 import { beginLoginAttempt, loginSucceeded, tooManyLogins } from "@/lib/rate-limit";
 
@@ -30,44 +31,19 @@ export async function POST(req: NextRequest) {
     }
 
     loginSucceeded(req, "admin", String(email));
-    const token = await signToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      nom: user.nom,
-      prenom: user.prenom,
-    });
 
-    const response = NextResponse.json({
-      user: {
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        nom: user.nom,
-        prenom: user.prenom,
-      },
-    });
+    // Deuxième étape (comme jamal_nadir) : un code par e-mail, sauf sur un appareil de confiance (30 jours).
+    const trusted = isTrustedDevice(req.cookies.get(TRUSTED_DEVICE_COOKIE)?.value, user.id);
+    if (!trusted && otpAvailable()) {
+      const to = otpRecipient(user.email);
+      const { challenge, sent } = await startAdminOtp(user.id, to);
+      if (!sent) {
+        return NextResponse.json({ message: "Le code n'a pas pu être envoyé par e-mail. Réessayez dans un instant." }, { status: 502 });
+      }
+      return NextResponse.json({ otp: true, challenge, sentTo: maskEmail(to) });
+    }
 
-    response.cookies.set("auth_token", token, {
-      // Illisible par JavaScript : une faille XSS ne peut pas voler la session.
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
-    });
-
-    // Journal de connexion
-    await prisma.auditLog.create({
-      data: {
-        action: "LOGIN",
-        entite: "User",
-        entiteId: user.id,
-        details: `Connexion de ${user.email}`,
-      },
-    });
-
-    return response;
+    return adminSessionResponse(user);
   } catch {
     return NextResponse.json({ message: "Erreur serveur" }, { status: 500 });
   }

@@ -528,3 +528,16 @@ model AuthSession {
   @@index([kind, subjectId])
   @@map("auth_sessions")
 }
+
+/// Connexion admin, 2e étape (comme jamal_nadir) : le code à 6 chiffres envoyé par e-mail, gardé
+/// haché, valable 10 minutes, 5 essais. `id` = le « challenge » que le navigateur renvoie avec le code.
+model AdminOtp {
+  id        String   @id
+  userId    Int
+  hash      String
+  tries     Int      @default(0)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@map("admin_otps")
+}
