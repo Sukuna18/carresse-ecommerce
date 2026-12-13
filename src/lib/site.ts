@@ -1,6 +1,15 @@
 import { BRAND } from "@/config/brand";
+/**
+ * Adresse publique du site, lue côté serveur à l'exécution : APP_URL du serveur (/srv/shop/shop.env
+ * sur le VPS) l'emporte sur NEXT_PUBLIC_APP_URL, figée dans l'image au moment du build. Changer
+ * d'adresse (provisoire → domaine) ne demande ainsi qu'un redémarrage, pas une nouvelle image.
+ */
+export function siteOrigin(fallback?: string) {
+  return (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || fallback || BRAND.defaultUrl).replace(/\/$/, "");
+}
+
 /** Adresse publique du site (liens absolus : sitemap, partage, e-mails). */
-export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || BRAND.defaultUrl).replace(/\/$/, "");
+export const SITE_URL = siteOrigin();
 
 /** Pages jamais indexées par les moteurs de recherche. */
 export const NOINDEX = { index: false, follow: false } as const;

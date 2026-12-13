@@ -68,6 +68,8 @@ if [ ! -f /srv/shop/shop.env ]; then
 DATABASE_URL=postgresql://shop:$DB_PASS@127.0.0.1:5432/shop
 JWT_SECRET=$(openssl rand -hex 32)
 NEXT_PUBLIC_APP_URL=https://$DOMAIN
+# Adresse lue à l'exécution (liens des e-mails, PayPal, WhatsApp) : changer de domaine = la modifier ici + redémarrer.
+APP_URL=https://$DOMAIN
 # Paiement par carte : clés Stripe du client (restreinte rk_… + publiable pk_…), puis
 # webhook https://$DOMAIN/api/storefront/stripe/webhook → STRIPE_WEBHOOK_SECRET.
 STRIPE_SECRET_KEY=

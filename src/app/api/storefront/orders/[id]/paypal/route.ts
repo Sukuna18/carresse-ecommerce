@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { siteOrigin } from "@/lib/site";
 import { prisma } from "@/lib/prisma";
 import { canAccessOrder } from "@/lib/order-access";
 import { orderToken } from "@/lib/invoice-link";
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const settings = await getShopSettings();
   const totals = totalsFor(order, "paypal", settings);
 
-  const site = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+  const site = siteOrigin(req.nextUrl.origin);
   const ref = encodeURIComponent(order.reference);
   const token = encodeURIComponent(orderToken(order.id));
   try {

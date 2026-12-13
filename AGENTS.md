@@ -226,6 +226,9 @@ passer.
   automatique en cas d'échec. GitHub ne se connecte jamais au serveur.
 - **Nouveau serveur** : `scripts/vps/install.sh root@<IP> <domaine> <email admin>`, avec
   `GHCR_USER` et `GHCR_TOKEN`.
+- L'adresse publique se lit à l'exécution : `APP_URL` dans `shop.env` (`siteOrigin()`, `src/lib/site.ts`).
+  Passer de l'adresse provisoire (`<ip>.sslip.io`) au vrai domaine = changer `APP_URL`, le Caddyfile,
+  puis `systemctl restart shop` ; pas besoin de reconstruire l'image.
 - **Sur le serveur** :
   - secrets dans `/srv/shop/shop.env` ;
   - image et domaine dans `/srv/shop/deploy.env` ;

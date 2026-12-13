@@ -1,4 +1,5 @@
 import { alertNewOrder } from "@/lib/admin-alerts";
+import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
     // Son panier abandonné (et les autres ouverts avec ce numéro) est récupéré.
     await markCheckoutsRecovered({ draftKey: body.draftKey, phone: body.telephone, orderId: order.id });
     // E-mail de confirmation avec le lien de suivi signé (si Resend est configuré), après la réponse.
-    const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
+    const origin = siteOrigin(req.nextUrl.origin);
     after(() => sendOrderConfirmationEmail(order, `${origin}${trackingPath(order)}`));
     // 🛍️ Alerte sur les téléphones de la boutique (+ e-mail admin).
     after(() => alertNewOrder(order));

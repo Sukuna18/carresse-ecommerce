@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { broadcastPush } from "@/lib/web-push";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { orderLabel } from "@/lib/order-label";
+import { siteOrigin } from "@/lib/site";
 
 type AdminAlert = {
   /** Court, icône d'abord (lisible d'un coup d'œil) : « 🛍️ Nouvelle commande ». */
@@ -49,7 +50,7 @@ async function pushToAdmins(alert: AdminAlert): Promise<PushReport> {
 async function emailAdmin(alert: AdminAlert) {
   const to = process.env.ADMIN_ALERT_EMAIL;
   if (!to || !emailConfigured()) return;
-  const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${alert.url}`;
+  const link = `${siteOrigin()}${alert.url}`;
   await sendEmail({
     to,
     subject: `${alert.title} — ${alert.body}`,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { siteOrigin } from "@/lib/site";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
 import { abandonedCartMessage, unpaidOrderMessage, whatsappLink } from "@/lib/customers";
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (!(await verifyAuth(req))) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
 
   const now = Date.now();
-  const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
+  const origin = siteOrigin(req.nextUrl.origin);
   const since30 = new Date(now - KEEP_DAYS * 24 * 3600 * 1000);
   await prisma.abandonedCheckout.deleteMany({ where: { createdAt: { lt: since30 } } }).catch(() => {});
 
