@@ -7,6 +7,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   // Ne pas annoncer la technologie du serveur (X-Powered-By: Next.js).
   poweredByHeader: false,
+  // Le build vérifie le code de l'appli seulement : tests et e2e ne sont pas copiés dans l'image Docker.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // Build autonome (image Docker construite par GitHub Actions) : server.js + le
   // strict nécessaire de node_modules, sans pnpm ni code source sur le serveur.
   // Pas sur Vercel : il empaquette lui-même les fonctions, et le build autonome
