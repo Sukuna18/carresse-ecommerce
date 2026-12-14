@@ -336,6 +336,7 @@ export default function CheckoutContent() {
           orderToken={orderToken}
           prenom={placedPrenom || form.prenom}
           manualLabel={placedMethod ? PAYMENT_LABELS[placedMethod] : undefined}
+          method={placedMethod}
           payment={
             placedMethod === "cash"
               ? "cash"

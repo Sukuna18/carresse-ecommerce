@@ -36,7 +36,7 @@ test("achat complet sans compte, paiement Wave, suivi par le lien signé", async
   await wave.getByRole("button", { name: /plus tard/i }).click();
 
   // Confirmation → suivi signé avec le bloc Wave en haut.
-  await expect(page.getByRole("heading", { name: /merci e2e/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /merci,? e2e/i })).toBeVisible();
   const send = page.getByRole("link", { name: /envoyer la capture/i });
   await expect(send).toHaveAttribute("href", /\/commande\/CMD-.+\?t=/);
   await send.click();
