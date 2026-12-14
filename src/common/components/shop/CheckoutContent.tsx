@@ -536,7 +536,7 @@ export default function CheckoutContent() {
               </>
               ) : (
                 <p className="rounded-xl bg-shop-accent-soft/40 p-4 text-[0.82rem] leading-relaxed text-shop-ink">
-                  Après votre commande, nous vous écrivons sur WhatsApp pour convenir du moment où votre livreur peut récupérer le colis.
+                  Après votre commande, nous vous écrivons sur WhatsApp et par e-mail pour convenir du moment où votre livreur peut récupérer le colis.
                 </p>
               )}
               {!courier ? deliveryChoices : null}

@@ -34,7 +34,7 @@ export const deliveryNeedsAddress = (mode: DeliveryMode, optionId: string) => !(
 /** Phrase qui explique la livraison quand le site ne l'encaisse pas (e-mail de confirmation, suivi). */
 export function deliveryOffSiteNote(livraison: string | null | undefined) {
   const choice = courierChoice(livraison);
-  if (choice === "own") return "Votre livreur récupère la commande auprès de la boutique : nous vous écrivons sur WhatsApp pour convenir du moment.";
+  if (choice === "own") return "Votre livreur récupère la commande auprès de la boutique : nous vous écrivons sur WhatsApp et par e-mail pour convenir du moment.";
   if (choice === "shop") return "La boutique vous envoie un livreur. Le prix de la livraison se règle directement avec lui, il n'est pas payé sur le site.";
   return "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
 }

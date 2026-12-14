@@ -545,7 +545,7 @@ export default function AdminCommandeDetail() {
                 </p>
                 <p className="text-[#78716C]">
                   {courier === "own"
-                    ? "Le client envoie son propre livreur récupérer la commande : convenez du moment avec lui sur WhatsApp."
+                    ? "Le client envoie son propre livreur récupérer la commande : convenez du moment avec lui sur WhatsApp ou par e-mail."
                     : "Envoyez un livreur au client. Le prix de la livraison se règle directement entre le client et le livreur : rien à encaisser ici."}
                 </p>
                 <a
@@ -557,6 +557,15 @@ export default function AdminCommandeDetail() {
                   <MessageCircle className="h-4 w-4" />
                   {courier === "own" ? "Convenir du retrait" : "Prévenir le client"}
                 </a>
+                {order.email ? (
+                  <a
+                    href={`mailto:${order.email}?subject=${encodeURIComponent(`Votre commande ${orderLabel(order)}`)}&body=${encodeURIComponent(deliveryMessage)}`}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E2DBD6] bg-white px-4 text-[0.88rem] font-bold text-[#1C1917]"
+                  >
+                    <Mail className="h-4 w-4" />
+                    {courier === "own" ? "Convenir du retrait par e-mail" : "Prévenir le client par e-mail"}
+                  </a>
+                ) : null}
               </div>
             </Section>
             ) : (
