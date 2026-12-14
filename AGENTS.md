@@ -114,7 +114,9 @@ save.mutate(body);
      Money.
   2. Il envoie la capture du reçu, qui est stockée chiffrée.
   3. L'admin valide.
-  Les réglages se font dans Admin → Réglages.
+  Les réglages se font dans Admin → Réglages. Orange Money peut aussi se payer par **PI-SPI**
+  (comme nadirbeauty) : alias à copier et QR code à scanner (`orangeMoneyAlias`, `orangeMoneyQr`),
+  avec le rappel « avec frais » dans Max it.
 - La **carte (Stripe)** s'affiche uniquement quand `STRIPE_SECRET_KEY` et
   `STRIPE_PUBLISHABLE_KEY` sont définies. Le webhook confirme le paiement.
 - **PayPal** (`src/lib/paypal.ts`, repris de nadirbeauty) s'affiche quand `PAYPAL_CLIENT_ID` et

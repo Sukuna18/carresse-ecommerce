@@ -73,20 +73,21 @@ export function clearManualPending() {
   }
 }
 
-/** Numéro / code marchand à recopier dans l'app, avec bouton « Copier ». */
-function MerchantNumber({ method, number }: { method: ManualMethod; number: string }) {
+/** Numéro / code marchand (ou alias PI-SPI) à recopier dans l'app, avec bouton « Copier ». */
+function MerchantNumber({ method, number, label, long = false, onCopied }: { method: ManualMethod; number: string; label?: string; long?: boolean; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   const theme = MANUAL_THEME[method];
   return (
     <div className="flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3" style={{ borderColor: theme.color, background: theme.soft }}>
       <div className="min-w-0">
-        <p className="text-[0.72rem] font-semibold text-neutral-500">Numéro marchand {PAYMENT_LABELS[method]}</p>
-        <p className="truncate text-[1.15rem] font-extrabold tabular-nums text-shop-ink">{number}</p>
+        <p className="text-[0.72rem] font-semibold text-neutral-500">{label ?? `Numéro marchand ${PAYMENT_LABELS[method]}`}</p>
+        <p className={long ? "break-all font-mono text-[0.86rem] font-bold text-shop-ink" : "truncate text-[1.15rem] font-extrabold tabular-nums text-shop-ink"}>{number}</p>
       </div>
       <button
         type="button"
         onClick={() => {
-          navigator.clipboard?.writeText(number.replace(/\s/g, "")).then(() => {
+          onCopied?.();
+          navigator.clipboard?.writeText(long ? number : number.replace(/\s/g, "")).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
           });
@@ -97,6 +98,31 @@ function MerchantNumber({ method, number }: { method: ManualMethod; number: stri
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? "Copié" : "Copier"}
       </button>
+    </div>
+  );
+}
+
+/** QR code PI-SPI à scanner, caché par défaut (le client paie souvent depuis le même téléphone). */
+function QrToggle({ method, src, onShown }: { method: ManualMethod; src: string; onShown?: () => void }) {
+  const [show, setShow] = useState(false);
+  const theme = MANUAL_THEME[method];
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          if (!show) onShown?.();
+          setShow((value) => !value);
+        }}
+        className="text-[0.84rem] font-bold underline underline-offset-2"
+        style={{ color: theme.dark }}
+      >
+        {show ? "Masquer le QR code" : "Afficher le QR code à scanner"}
+      </button>
+      {show ? (
+        // eslint-disable-next-line @next/next/no-img-element -- image téléversée dans les réglages (disque du serveur)
+        <img src={src} alt={`QR code ${PAYMENT_LABELS[method]}`} className="h-auto w-full max-w-[280px] rounded-[12px] border border-neutral-200" />
+      ) : null}
     </div>
   );
 }
@@ -236,14 +262,22 @@ export function PayAction({
           </span>
         </a>
       ) : null}
-      {info.number ? (
+      {info.number || info.alias || info.qr ? (
         <>
           {!info.link ? (
             <p className="text-center text-[0.84rem] text-neutral-600">
-              Dans votre app {theme.app}, payez <strong>{formatMoney(amount)}</strong> à ce numéro :
+              Dans votre app {theme.app}, payez <strong>{formatMoney(amount)}</strong>
+              {info.number ? " à ce numéro :" : info.alias ? " à cet alias PI-SPI :" : " en scannant le QR code :"}
             </p>
           ) : null}
-          <MerchantNumber method={method} number={info.number} />
+          {info.number ? <MerchantNumber method={method} number={info.number} label={info.alias || info.qr ? `Numéro ${PAYMENT_LABELS[method]}` : undefined} /> : null}
+          {info.alias ? <MerchantNumber method={method} number={info.alias} label="Alias PI-SPI" long onCopied={onOpened} /> : null}
+          {info.qr ? <QrToggle method={method} src={info.qr} onShown={onOpened} /> : null}
+          {method === "orange_money" && (info.alias || info.qr) ? (
+            <p className="rounded-[10px] bg-[#FFF7ED] px-3 py-2 text-[0.8rem] font-bold leading-snug text-[#9A3412]">
+              ⚠️ Dans Max it, choisissez bien « avec frais » : la boutique doit recevoir {formatMoney(amount)}.
+            </p>
+          ) : null}
           {!info.link && onOpened && !opened ? (
             <button type="button" onClick={onOpened} className="text-[0.84rem] font-bold underline underline-offset-2" style={{ color: theme.dark }}>
               J&apos;ai payé, j&apos;envoie le reçu

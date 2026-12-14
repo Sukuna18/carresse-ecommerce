@@ -42,6 +42,8 @@ export async function getShopSettings(): Promise<ShopSettingsView> {
     waveUrl: row.waveUrl?.trim() || null,
     orangeMoneyUrl: row.orangeMoneyUrl?.trim() || null,
     orangeMoneyNumber: row.orangeMoneyNumber?.trim() || null,
+    orangeMoneyAlias: row.orangeMoneyAlias?.trim() || null,
+    orangeMoneyQr: row.orangeMoneyQr?.trim() || null,
     paypalFeePercent: Number(row.paypalFeePercent) || 0,
     paypalFeeFixed: row.paypalFeeFixed || 0,
     cashOnDelivery: row.cashOnDelivery,

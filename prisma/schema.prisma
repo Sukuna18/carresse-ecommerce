@@ -405,6 +405,9 @@ model ShopSettings {
   /// Paiement Orange Money : lien marchand et/ou numéro / code marchand. Vides = non proposé.
   orangeMoneyUrl    String?
   orangeMoneyNumber String?
+  /// Orange Money par PI-SPI (paiements instantanés BCEAO) : alias du compte et image de son QR code.
+  orangeMoneyAlias  String?
+  orangeMoneyQr     String?
   updatedAt       DateTime @updatedAt
 
   @@map("shop_settings")

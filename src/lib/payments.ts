@@ -34,6 +34,9 @@ export type PaymentSettings = {
   waveUrl: string | null;
   orangeMoneyUrl: string | null;
   orangeMoneyNumber: string | null;
+  /** Orange Money par PI-SPI : alias du compte (à copier) et image du QR code (à scanner). */
+  orangeMoneyAlias?: string | null;
+  orangeMoneyQr?: string | null;
   /** Paiement à la livraison proposé (Admin → Réglages). */
   cashOnDelivery?: boolean;
 };
@@ -44,6 +47,10 @@ export type ManualPaymentInfo = {
   link: string | null;
   /** Numéro / code marchand à saisir dans l'app (Orange Money). */
   number: string | null;
+  /** Alias PI-SPI à copier dans Max it ou une autre app reliée à PI-SPI (Orange Money). */
+  alias?: string | null;
+  /** Image du QR code PI-SPI (Orange Money). */
+  qr?: string | null;
 };
 
 /** Ce que le client utilise pour payer avec ce moyen ; null s'il n'est pas configuré. */
@@ -56,8 +63,10 @@ export function manualPaymentInfo(settings: PaymentSettings, method: ManualMetho
   }
   const url = settings.orangeMoneyUrl?.trim() || null;
   const number = settings.orangeMoneyNumber?.trim() || null;
-  if (!url && !number) return null;
-  return { method, link: url, number };
+  const alias = settings.orangeMoneyAlias?.trim() || null;
+  const qr = settings.orangeMoneyQr?.trim() || null;
+  if (!url && !number && !alias && !qr) return null;
+  return { method, link: url, number, alias, qr };
 }
 
 /** Moyens proposés au checkout, dans l'ordre d'affichage. */

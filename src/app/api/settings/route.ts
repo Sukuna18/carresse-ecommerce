@@ -31,6 +31,13 @@ const schema = z.object({
   waveUrl: optionalUrl,
   orangeMoneyUrl: optionalUrl,
   orangeMoneyNumber: z.string().trim().max(40).transform((v) => v || null),
+  orangeMoneyAlias: z.string().trim().max(80).transform((v) => v || null),
+  orangeMoneyQr: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^(\/files\/|https:\/\/)\S+$/.test(v), "Image du QR code invalide")
+    .transform((v) => v || null),
   paypalFeePercent: z.number().min(0, "Frais PayPal : 0 % minimum").max(20, "Frais PayPal : 20 % maximum"),
   paypalFeeFixed: z.number().int().min(0).max(100_000),
   cashOnDelivery: z.boolean(),

@@ -7,6 +7,7 @@ import { useFetchOne, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { AdminPage, Badge, Btn, Field, Loading, SaveBar, Section, Segmented, SwitchRow, TextInput, money } from "@/common/components/admin/kit";
 import { BRAND } from "@/config/brand";
+import ImageUploader from "@/common/components/admin/ImageUploader";
 import { XOF_PER_EUR } from "@/lib/currency";
 import { formatWeight } from "@/lib/shipping";
 import type { DeliveryMode, DeliveryZone } from "@/lib/delivery";
@@ -24,6 +25,8 @@ type Settings = {
   waveUrl: string | null;
   orangeMoneyUrl: string | null;
   orangeMoneyNumber: string | null;
+  orangeMoneyAlias: string | null;
+  orangeMoneyQr: string | null;
   paypalFeePercent: number;
   paypalFeeFixed: number;
   cashOnDelivery: boolean;
@@ -38,6 +41,8 @@ type Draft = {
   waveUrl: string;
   orangeMoneyUrl: string;
   orangeMoneyNumber: string;
+  orangeMoneyAlias: string;
+  orangeMoneyQr: string;
   paypalFeePercent: string;
   paypalFeeFixed: string;
   cashOnDelivery: boolean;
@@ -61,6 +66,8 @@ function toDraft(s: Settings): Draft {
     waveUrl: s.waveUrl ?? "",
     orangeMoneyUrl: s.orangeMoneyUrl ?? "",
     orangeMoneyNumber: s.orangeMoneyNumber ?? "",
+    orangeMoneyAlias: s.orangeMoneyAlias ?? "",
+    orangeMoneyQr: s.orangeMoneyQr ?? "",
     paypalFeePercent: String(s.paypalFeePercent ?? 0),
     paypalFeeFixed: String(s.paypalFeeFixed ?? 0),
     cashOnDelivery: s.cashOnDelivery ?? true,
@@ -122,6 +129,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
       waveUrl: draft.waveUrl.trim(),
       orangeMoneyUrl: draft.orangeMoneyUrl.trim(),
       orangeMoneyNumber: draft.orangeMoneyNumber.trim(),
+      orangeMoneyAlias: draft.orangeMoneyAlias.trim(),
+      orangeMoneyQr: draft.orangeMoneyQr.trim(),
       paypalFeePercent: Math.max(0, num(draft.paypalFeePercent) || 0),
       paypalFeeFixed: Math.max(0, Math.round(num(draft.paypalFeeFixed) || 0)),
       cashOnDelivery: draft.cashOnDelivery,
@@ -168,10 +177,16 @@ function SettingsForm({ settings }: { settings: Settings }) {
           <div className="flex flex-col gap-3 rounded-xl border border-[#E7E5E4] p-4">
             <p className="flex items-center gap-2 font-bold">
               Orange Money{" "}
-              {draft.orangeMoneyUrl.trim() || draft.orangeMoneyNumber.trim() ? <Badge tone="green">Actif</Badge> : <Badge tone="gray">Non configuré</Badge>}
+              {draft.orangeMoneyUrl.trim() || draft.orangeMoneyNumber.trim() || draft.orangeMoneyAlias.trim() || draft.orangeMoneyQr.trim() ? <Badge tone="green">Actif</Badge> : <Badge tone="gray">Non configuré</Badge>}
             </p>
-            <Field label="Numéro ou code marchand" hint="Affiché au client avec un bouton « Copier » : il paie ce numéro depuis Orange Money / Max it.">
+            <Field label="Numéro Orange Money" hint="Affiché au client avec un bouton « Copier » : il paie ce numéro depuis Orange Money / Max it.">
               <TextInput value={draft.orangeMoneyNumber} onChange={(e) => set({ orangeMoneyNumber: e.target.value })} placeholder="77 000 00 00" maxLength={40} />
+            </Field>
+            <Field label="Alias PI-SPI (facultatif)" hint="Max it → Orange Money → Mon QR code / alias. Affiché avec un bouton « Copier » ; le client paie depuis Max it ou une autre app reliée à PI-SPI.">
+              <TextInput value={draft.orangeMoneyAlias} onChange={(e) => set({ orangeMoneyAlias: e.target.value })} placeholder="5ec5d374-…" maxLength={80} />
+            </Field>
+            <Field label="QR code PI-SPI (facultatif)" hint="Capture du QR code de Max it. Le client peut l'afficher pour le scanner.">
+              <ImageUploader value={draft.orangeMoneyQr ? [draft.orangeMoneyQr] : []} onChange={(urls) => set({ orangeMoneyQr: urls[0] ?? "" })} />
             </Field>
             <Field label="Lien de paiement (facultatif)" hint="Lien marchand Orange Money / Max it, s'il existe : ouvre directement l'app.">
               <TextInput value={draft.orangeMoneyUrl} onChange={(e) => set({ orangeMoneyUrl: e.target.value })} placeholder="https://…" inputMode="url" />

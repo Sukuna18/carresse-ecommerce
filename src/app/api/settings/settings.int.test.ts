@@ -13,6 +13,18 @@ describe("réglages et accès admin", () => {
     expect(await prisma.auditLog.count({ where: { entite: "ShopSettings" } })).toBe(1);
   });
 
+  it("Orange Money par PI-SPI : alias et QR code enregistrés ; image hors du site refusée", async () => {
+    await setShopSettings();
+    await loginAsAdmin();
+    const body = { orangeMoneyNumber: "+221 78 660 44 67", orangeMoneyAlias: "5ec5d374-9bcd-42de-941d-c5ac63a71ebd", orangeMoneyQr: "/files/uploads/qr.jpg" };
+    const saved = await readJson<typeof body>(await PATCH(jsonRequest("/api/settings", body, "PATCH")));
+    expect(saved).toMatchObject(body);
+    expect((await PATCH(jsonRequest("/api/settings", { orangeMoneyQr: "javascript:alert(1)" }, "PATCH"))).status).toBe(400);
+    // Champs vidés : PI-SPI retiré.
+    const cleared = await readJson<{ orangeMoneyAlias: string | null }>(await PATCH(jsonRequest("/api/settings", { orangeMoneyAlias: "" }, "PATCH")));
+    expect(cleared.orangeMoneyAlias).toBeNull();
+  });
+
   it("sans connexion, ou avec une session client, l'admin est fermé", async () => {
     await setShopSettings();
     expect((await GET(request("/api/settings"))).status).toBe(401);
