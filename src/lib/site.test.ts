@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { siteOrigin } from "./site";
+import { siteOrigin, sitemapUrl } from "./site";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -13,5 +13,14 @@ describe("adresse publique du site", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
     vi.stubEnv("APP_URL", "");
     expect(siteOrigin("https://boutique.test")).toBe("https://boutique.test");
+  });
+});
+
+describe("adresses du sitemap", () => {
+  it("échappe les « & » des photos distantes (sinon Google refuse tout le sitemap)", () => {
+    expect(sitemapUrl("https://images.example/p.jpg?w=1000&q=80")).toBe("https://images.example/p.jpg?w=1000&amp;q=80");
+  });
+  it("rend absolues les photos stockées sur le serveur", () => {
+    expect(sitemapUrl("/files/uploads/a.jpg")).toMatch(/^https?:\/\/[^/]+\/files\/uploads\/a\.jpg$/);
   });
 });

@@ -18,3 +18,16 @@ export const NOINDEX = { index: false, follow: false } as const;
 export function absoluteUrl(link: string) {
   return link.startsWith("/") ? `${SITE_URL}${link}` : link;
 }
+
+/**
+ * Adresse prête pour le sitemap XML : absolue et échappée. Next.js recopie les adresses telles quelles
+ * dans le XML ; un « & » nu (paramètres d'une photo distante) rend tout le sitemap illisible pour Google.
+ */
+export function sitemapUrl(link: string) {
+  return absoluteUrl(link)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}

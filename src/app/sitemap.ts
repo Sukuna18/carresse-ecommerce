@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, sitemapUrl } from "@/lib/site";
 
 // Calculé à la demande (lit la base) : l'image Docker est construite par GitHub,
 // qui n'a pas accès à la base. Les nouveaux produits y apparaissent tout de suite.
@@ -29,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: p.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.8,
-      ...(p.image ? { images: [p.image] } : {}),
+      ...(p.image ? { images: [sitemapUrl(p.image)] } : {}),
     })),
   ];
 }
