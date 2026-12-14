@@ -292,7 +292,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
                 <p className="text-[0.78rem] text-[#78716C]">Prix à 0 : livraison offerte dans cette zone.</p>
               ) : null}
             </div>
-          ) : (
+          ) : draft.deliveryMode === "courier" ? null : (
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
