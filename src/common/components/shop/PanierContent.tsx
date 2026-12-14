@@ -3,9 +3,11 @@ import { usePrice } from "@/store/useCurrencyStore";
 import Image from "next/image";
 import Link from "next/link";
 import { useCartStore } from "@/store/useCartStore";
+import { useStorefrontSettings } from "./CurrencySwitcher";
 
 export default function PanierContent() {
   const formatPrice = usePrice();
+  const deliveryMode = useStorefrontSettings()?.deliveryMode;
   const items = useCartStore((s) => s.items);
   const cartHydrated = useCartStore((s) => s.hydrated);
   const changeQuantity = useCartStore((s) => s.changeQuantity);
@@ -80,7 +82,7 @@ export default function PanierContent() {
             </div>
             <div className="flex justify-between py-2 text-sm">
               <span className="text-shop-muted">Livraison</span>
-              <span className="text-shop-muted">À régler sur WhatsApp</span>
+              <span className="text-shop-muted">{deliveryMode === "courier" ? "Hors site, avec le livreur" : deliveryMode === "whatsapp" ? "À régler sur WhatsApp" : "Calculée à la commande"}</span>
             </div>
             <div className="mt-4 flex justify-between border-t border-shop-line pt-4">
               <span className="font-medium text-shop-ink">Total</span>

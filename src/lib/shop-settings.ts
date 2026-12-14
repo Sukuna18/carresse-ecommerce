@@ -12,6 +12,7 @@ export type ShopSettingsView = DeliverySettings & PaymentSettings & PaymentFeeSe
 
 function readMode(value: string): DeliveryMode {
   if (value === "per_kg") return BRAND.modules.importLogistics ? "per_kg" : "zones";
+  if (value === "courier") return "courier";
   return value === "whatsapp" ? "whatsapp" : "zones";
 }
 

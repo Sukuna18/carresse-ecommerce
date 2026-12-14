@@ -25,6 +25,13 @@ describe("réglages et accès admin", () => {
     expect(cleared.orangeMoneyAlias).toBeNull();
   });
 
+  it("mode de livraison « avec un livreur » enregistré et relu", async () => {
+    await setShopSettings();
+    await loginAsAdmin();
+    const saved = await readJson<{ deliveryMode: string }>(await PATCH(jsonRequest("/api/settings", { deliveryMode: "courier" }, "PATCH")));
+    expect(saved.deliveryMode).toBe("courier");
+  });
+
   it("sans connexion, ou avec une session client, l'admin est fermé", async () => {
     await setShopSettings();
     expect((await GET(request("/api/settings"))).status).toBe(401);

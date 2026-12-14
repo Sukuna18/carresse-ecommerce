@@ -21,7 +21,7 @@ import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import myAxios from "@/lib/axios/myAxios";
 import { formatWeight } from "@/lib/shipping";
-import { deliveryChargedOnline, deliveryOptions } from "@/lib/delivery";
+import { deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
 import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
 import { useCurrency, usePrice } from "@/store/useCurrencyStore";
 import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
@@ -196,6 +196,9 @@ export default function CheckoutContent() {
     : deliveryMode === "per_kg"
       ? (quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
       : (selectedOption?.price ?? 0);
+  // Mode « courier » : le client envoie son livreur, ou la boutique lui en envoie un (prix vu avec le livreur).
+  const courier = deliveryMode === "courier";
+  const needsAddress = deliveryNeedsAddress(deliveryMode, livraison);
   const discount = promoData?.discount ?? 0;
   // Ce que contient la commande : si rien n'a changé, une commande PayPal déjà créée est reprise.
   const cartSignature = JSON.stringify([items.map((it) => [it.productId, it.quantity, it.selectedOptions]), livraison, promoData?.id ?? null, form]);
@@ -270,8 +273,8 @@ export default function CheckoutContent() {
       toastMessage("Email valide requis (il sert au suivi de commande)", "error");
       return;
     }
-    if (target === "paiement" && !form.adresse.trim()) {
-      toastMessage("Adresse requise", "error");
+    if (target === "paiement" && needsAddress && (!form.adresse.trim() || !form.ville.trim())) {
+      toastMessage("Adresse et ville requises", "error");
       return;
     }
     if (target === "livraison" || target === "paiement") {
@@ -311,6 +314,8 @@ export default function CheckoutContent() {
     }
     createOrder.mutate({
       ...form,
+      // Son propre livreur : pas d'adresse de livraison (le serveur l'indique sur la commande).
+      ...(needsAddress ? {} : { adresse: "", quartier: "" }),
       livraison,
       paiement,
       // Le serveur recalcule prix, remise et total depuis la base.
@@ -406,6 +411,46 @@ export default function CheckoutContent() {
 
   const inputCls = "w-full border border-stone-300 px-4 py-3 text-sm text-shop-ink focus:border-shop-accent focus:outline-none transition-colors";
   const labelCls = "mb-1.5 block text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-stone-500";
+  /** Choix de livraison (zones, au kilo, ou livreur) : avant l'adresse en mode « courier ». */
+  const deliveryChoices = (
+  <div>
+    <label className={labelCls}>{deliveryMode === "zones" ? "Zone de livraison" : deliveryMode === "courier" ? "Qui livre votre commande ?" : "Mode de livraison"}</label>
+    <div className="space-y-2">
+      {options.map((o) => {
+        const fee = deliveryMode === "per_kg" ? quote?.options.find((q) => q.id === o.id)?.fee : o.price;
+        return (
+          <label
+            key={o.id}
+            className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:border-shop-accent ${livraison === o.id ? "border-shop-accent bg-shop-accent-soft/40" : "border-stone-300"}`}
+          >
+            <input type="radio" name="livraison" value={o.id} checked={livraison === o.id} onChange={(e) => update("livraison", e.target.value)} className="accent-shop-accent" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-shop-ink">{o.name}</p>
+              {o.delay ? <p className="text-[0.72rem] text-stone-500">{o.delay}</p> : null}
+              {o.perKg ? <p className="text-[0.72rem] text-stone-500">{price(o.perKg)} / kg</p> : null}
+            </div>
+            {deliveryChargedOnline(deliveryMode) && fee != null ? (
+              <span className="text-sm font-bold text-shop-ink">{fee > 0 ? price(fee) : "Offerte"}</span>
+            ) : null}
+          </label>
+        );
+      })}
+    </div>
+    {deliveryMode === "whatsapp" ? (
+      <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-stone-500">
+        <span aria-hidden>💬</span>
+        Les frais de livraison se règlent à part, sur WhatsApp avec la boutique, après votre commande.
+      </p>
+    ) : courier ? (
+      <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-stone-500">
+        <span aria-hidden>🛵</span>
+        Le site n&apos;encaisse que vos articles. La livraison ne passe pas par la boutique : son prix se convient directement avec le livreur.
+      </p>
+    ) : deliveryMode === "per_kg" && quote ? (
+      <p className="mt-2 text-[0.72rem] text-stone-500">Poids du colis : {formatWeight(quote.weight)}. Frais calculés au poids, payés avec la commande.</p>
+    ) : null}
+  </div>
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
@@ -459,7 +504,10 @@ export default function CheckoutContent() {
 
           {step === "livraison" && (
             <div className="space-y-5">
-              <h2 className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">Adresse de livraison</h2>
+              <h2 className="font-display font-extrabold tracking-tight text-[1.3rem] text-shop-ink">{courier ? "Livraison" : "Adresse de livraison"}</h2>
+              {courier ? deliveryChoices : null}
+              {needsAddress ? (
+              <>
               <div>
                 <label className={labelCls}>Adresse *</label>
                 <input className={inputCls} value={form.adresse} onChange={(e) => update("adresse", e.target.value)} placeholder="Rue 10, Cité Keur Gorgui" />
@@ -478,38 +526,13 @@ export default function CheckoutContent() {
                 <label className={labelCls}>Pays</label>
                 <input className={inputCls} value={form.country} onChange={(e) => update("country", e.target.value)} />
               </div>
-              <div>
-                <label className={labelCls}>{deliveryMode === "zones" ? "Zone de livraison" : "Mode de livraison"}</label>
-                <div className="space-y-2">
-                  {options.map((o) => {
-                    const fee = deliveryMode === "per_kg" ? quote?.options.find((q) => q.id === o.id)?.fee : o.price;
-                    return (
-                      <label
-                        key={o.id}
-                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:border-shop-accent ${livraison === o.id ? "border-shop-accent bg-shop-accent-soft/40" : "border-stone-300"}`}
-                      >
-                        <input type="radio" name="livraison" value={o.id} checked={livraison === o.id} onChange={(e) => update("livraison", e.target.value)} className="accent-shop-accent" />
-                        <div className="flex-1">
-                          <p className="text-sm font-semibold text-shop-ink">{o.name}</p>
-                          {o.delay ? <p className="text-[0.72rem] text-stone-500">{o.delay}</p> : null}
-                          {o.perKg ? <p className="text-[0.72rem] text-stone-500">{price(o.perKg)} / kg</p> : null}
-                        </div>
-                        {deliveryChargedOnline(deliveryMode) && fee != null ? (
-                          <span className="text-sm font-bold text-shop-ink">{fee > 0 ? price(fee) : "Offerte"}</span>
-                        ) : null}
-                      </label>
-                    );
-                  })}
-                </div>
-                {deliveryMode === "whatsapp" ? (
-                  <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-stone-500">
-                    <span aria-hidden>💬</span>
-                    Les frais de livraison se règlent à part, sur WhatsApp avec la boutique, après votre commande.
-                  </p>
-                ) : deliveryMode === "per_kg" && quote ? (
-                  <p className="mt-2 text-[0.72rem] text-stone-500">Poids du colis : {formatWeight(quote.weight)}. Frais calculés au poids, payés avec la commande.</p>
-                ) : null}
-              </div>
+              </>
+              ) : (
+                <p className="rounded-xl bg-shop-accent-soft/40 p-4 text-[0.82rem] leading-relaxed text-shop-ink">
+                  Après votre commande, nous vous écrivons sur WhatsApp pour convenir du moment où votre livreur peut récupérer le colis.
+                </p>
+              )}
+              {!courier ? deliveryChoices : null}
               <div>
                 <label className={labelCls}>Notes (optionnel)</label>
                 <textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => update("notes", e.target.value)} placeholder="Instructions de livraison…" />
@@ -611,8 +634,9 @@ export default function CheckoutContent() {
         {/* Résumé sticky */}
         <CheckoutSummary
           discount={discount}
-          livraisonLabel={selectedOption ? `Livraison · ${selectedOption.name}` : "Livraison"}
+          livraisonLabel={selectedOption && !courier ? `Livraison · ${selectedOption.name}` : "Livraison"}
           livraisonFee={livraisonFee}
+          livraisonNote={courier ? deliveryPriceNote(selectedOption?.name) : undefined}
           total={total}
           paymentFee={paymentFee}
           paymentFeeLabel={paiement ? `Frais ${PAYMENT_LABELS[paiement]}` : undefined}

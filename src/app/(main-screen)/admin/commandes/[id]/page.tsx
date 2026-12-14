@@ -2,6 +2,7 @@
 import { BRAND } from "@/config/brand";
 
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
+import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -242,11 +243,27 @@ export default function AdminCommandeDetail() {
   const shipmentStatus = order.shipment ? SHIPMENT_STATUS.find((s) => s.value === order.shipment!.status)?.label ?? order.shipment.status : null;
 
   const run = (action: Action, message?: string) => patchOrder({ action, message });
-  const deliveryMessage = [
-    `Bonjour ${order.prenom} 👋`,
-    `Pour votre commande ${orderLabel(order)} (livraison ${(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()}), voici les frais de livraison : … FCFA.`,
-    "Vous pouvez les régler par Wave ou Orange Money. Merci !",
-  ].join("\n\n");
+  // Livraison hors site (mode « courier ») : le client envoie son livreur, ou la boutique lui en envoie un.
+  const courier = courierChoice(order.livraison);
+  const deliveryMessage = (
+    courier === "own"
+      ? [
+          `Bonjour ${order.prenom} 👋`,
+          `Votre commande ${orderLabel(order)} est prête à être récupérée par votre livreur.`,
+          "Quand peut-il passer ? Envoyez-nous son nom et son numéro. Merci !",
+        ]
+      : courier === "shop"
+        ? [
+            `Bonjour ${order.prenom} 👋`,
+            `Un livreur va vous apporter votre commande ${orderLabel(order)}.`,
+            "Le prix de la livraison se règle directement avec lui. Merci !",
+          ]
+        : [
+            `Bonjour ${order.prenom} 👋`,
+            `Pour votre commande ${orderLabel(order)} (livraison ${(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()}), voici les frais de livraison : … FCFA.`,
+            "Vous pouvez les régler par Wave ou Orange Money. Merci !",
+          ]
+  ).join("\n\n");
   const paid = order.paymentStatus === "paid";
   // Étape suivante de la livraison, dans le menu « ⋯ » (le client la voit sur son suivi).
   // Paiement à la livraison : préparée et livrée avant d'être payée.
@@ -517,7 +534,30 @@ export default function AdminCommandeDetail() {
             </Section>
 
             {/* Livraison non encaissée par le site (mode « sur WhatsApp ») : à régler avec le client. */}
-            {Number(order.shipping) > 0 ? null : (
+            {Number(order.shipping) > 0 ? null : courier ? (
+            <Section title="Livraison">
+              <div className="flex flex-col gap-3 text-[0.9rem]">
+                <p className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">{order.livraison}</span>
+                  {courier === "own" ? <Badge tone="blue">Livreur du client</Badge> : <Badge tone="amber">Livreur à envoyer</Badge>}
+                </p>
+                <p className="text-[#78716C]">
+                  {courier === "own"
+                    ? "Le client envoie son propre livreur récupérer la commande : convenez du moment avec lui sur WhatsApp."
+                    : "Envoyez un livreur au client. Le prix de la livraison se règle directement entre le client et le livreur : rien à encaisser ici."}
+                </p>
+                <a
+                  href={`https://wa.me/${wa}?text=${encodeURIComponent(deliveryMessage)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-[0.88rem] font-bold text-white"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  {courier === "own" ? "Convenir du retrait" : "Prévenir le client"}
+                </a>
+              </div>
+            </Section>
+            ) : (
             <Section title="Livraison (WhatsApp)">
               <div className="flex flex-col gap-3 text-[0.9rem]">
                 <p className="flex flex-wrap items-center gap-2">
@@ -649,6 +689,8 @@ export default function AdminCommandeDetail() {
                   <dd className="text-right">
                     {shippingFee > 0 ? (
                       money(shippingFee)
+                    ) : courier ? (
+                      <span className="text-[#78716C]">{deliveryPriceNote(order.livraison)}</span>
                     ) : order.deliveryPaid ? (
                       <span className="text-[#047857]">{order.deliveryAmount ? `${money(order.deliveryAmount)} · ` : ""}payée</span>
                     ) : (
@@ -946,7 +988,7 @@ export default function AdminCommandeDetail() {
             {menuRow(MessageSquarePlus, "Ajouter un commentaire", focusComment)}
             {menuRow(Printer, "Imprimer l'étiquette", print)}
             {menuRow(Share2, "Partager", share)}
-            {!cancelled && !order.deliveryPaid
+            {!cancelled && !order.deliveryPaid && !courier
               ? menuRow(Truck, "Marquer la livraison payée", () => {
                   setMenuOpen(false);
                   setDeliveryPanel(true);

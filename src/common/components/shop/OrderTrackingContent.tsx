@@ -2,6 +2,7 @@
 import { PayPalButton } from "./PayPalPayment";
 import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
+import { courierChoice, deliveryOffSiteNote, deliveryPriceNote } from "@/lib/delivery";
 import { usePrice } from "@/store/useCurrencyStore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -153,7 +154,11 @@ export function OrderTotals({
       ) : livraison ? (
         <div className="flex justify-between">
           <span>Livraison {SHIPPING_LABELS[livraison] ?? livraison}</span>
-          <span className={deliveryPaid ? "text-shop-success" : "text-shop-muted"}>{deliveryPaid ? "✓ payée" : "sur WhatsApp"}</span>
+          {courierChoice(livraison) ? (
+            <span className="text-shop-muted">{deliveryPriceNote(livraison)}</span>
+          ) : (
+            <span className={deliveryPaid ? "text-shop-success" : "text-shop-muted"}>{deliveryPaid ? "✓ payée" : "sur WhatsApp"}</span>
+          )}
         </div>
       ) : null}
       {fee > 0 ? (
@@ -341,12 +346,19 @@ export default function OrderTrackingContent({
         <div className="rounded-2xl bg-white p-5 ring-1 ring-shop-line">
           <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Livraison</h3>
           <p className="text-sm font-semibold text-shop-ink">{order.prenom} {order.nom}</p>
-          {order.access === "full" ? <p className="mt-1 text-sm text-shop-ink-soft">{order.adresse}</p> : null}
-          <p className="text-sm text-shop-ink-soft">{order.ville}, {order.country}</p>
+          {courierChoice(order.livraison) === "own" ? (
+            <p className="mt-1 text-sm text-shop-ink-soft">Récupérée par votre livreur</p>
+          ) : (
+            <>
+              {order.access === "full" ? <p className="mt-1 text-sm text-shop-ink-soft">{order.adresse}</p> : null}
+              <p className="text-sm text-shop-ink-soft">{order.ville}, {order.country}</p>
+            </>
+          )}
           {order.access === "full" ? <p className="mt-2 text-sm text-shop-ink-soft">{order.telephone}</p> : null}
           <p className="mt-3 text-xs font-semibold text-shop-muted">
             Livraison : {SHIPPING_LABELS[order.livraison] ?? order.livraison}
           </p>
+          {courierChoice(order.livraison) ? <p className="mt-1 text-xs text-shop-muted">{deliveryOffSiteNote(order.livraison)}</p> : null}
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-shop-line">
           <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Paiement</h3>

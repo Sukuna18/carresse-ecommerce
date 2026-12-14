@@ -3,6 +3,7 @@ import { BRAND } from "@/config/brand";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { SHIPPING_LABELS } from "@/lib/shipping";
+import { courierChoice, deliveryOffSiteNote } from "@/lib/delivery";
 import { orderLabel } from "@/lib/order-label";
 
 type ConfirmationOrder = {
@@ -48,7 +49,7 @@ export async function sendOrderConfirmationEmail(order: ConfirmationOrder, track
         ? `Nous préparons votre commande. Vous réglerez ${money(Number(order.total))} au livreur, à la réception. Suivez chaque étape depuis votre page de suivi.`
         : "Nous préparons votre commande. Suivez chaque étape jusqu'à chez vous depuis votre page de suivi.";
     // Livraison non encaissée par le site (mode « sur WhatsApp ») : on le rappelle.
-    const deliveryNote = Number(order.shipping) > 0 ? "" : "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
+    const deliveryNote = Number(order.shipping) > 0 ? "" : deliveryOffSiteNote(order.livraison);
 
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f5f5f3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
@@ -57,7 +58,7 @@ export async function sendOrderConfirmationEmail(order: ConfirmationOrder, track
 <tr><td style="background:${BRAND.colors.ink};padding:24px 28px;text-align:center;"><div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#ffffff;">${BRAND.wordmark}${BRAND.wordmarkDot ? `<span style="color:${BRAND.colors.accent};">.</span>` : ""}</div></td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#111;">Merci ${escapeHtml(order.prenom)} !</p>
-<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#57534e;">La commande <strong>${escapeHtml(orderLabel(order))}</strong> a bien été enregistrée (transport ${escapeHtml((SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase())}).</p>
+<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#57534e;">La commande <strong>${escapeHtml(orderLabel(order))}</strong> a bien été enregistrée (${courierChoice(order.livraison) ? escapeHtml(order.livraison) : `transport ${escapeHtml((SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase())}`}).</p>
 <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#57534e;">${intro}</p>
 ${deliveryNote ? `<p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#57534e;">💬 ${deliveryNote}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;"><tr><td style="border-radius:999px;background:${wave ? BRAND.colors.accent : BRAND.colors.ink};">

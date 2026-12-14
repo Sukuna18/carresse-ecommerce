@@ -141,6 +141,12 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 - `per_kg` : Express / Fret au poids. Ce mode n'existe que si `BRAND.modules.importLogistics`
   est actif ; sinon, on revient aux zones.
 
+- `courier` (**propre à Caresse**, choisi par la cliente) : la boutique ne gère plus le prix de la
+  livraison. Le client choisit « J'envoie mon livreur » (pas d'adresse demandée ; la commande porte
+  « Récupérée par le livreur du client ») ou « La boutique m'envoie un livreur » (adresse demandée,
+  prix vu directement avec le livreur). Aucun prix affiché, `shipping = 0`, pas de « livraison payée »
+  côté admin. `courierChoice()` reconnaît ces commandes d'après `Order.livraison`.
+
 `quoteDelivery()` est la seule source du prix de livraison.
 
 ### Sécurité des connexions (comme jamal_nadir)

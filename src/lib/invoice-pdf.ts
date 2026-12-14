@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SHIPPING_LABELS } from "@/lib/shipping";
+import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
 import { SHOP_CITY, SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { orderLabel } from "@/lib/order-label";
 
@@ -167,10 +168,12 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       ...(order.email ? [{ text: order.email }] : []),
     ]);
     const mode = SHIPPING_LABELS[order.livraison] ?? order.livraison;
+    const courier = courierChoice(order.livraison);
     box(left + boxW + 18, "LIVRÉ À", [
-      { text: [order.adresse, order.quartier, order.zone].filter(Boolean).join(", ") },
-      { text: `${order.ville}, ${order.country}` },
-      { text: `Commande du ${format(order.createdAt, "d MMMM yyyy", { locale: fr })} · transport ${mode.toLowerCase()}` },
+      ...(courier === "own"
+        ? [{ text: "Récupérée par le livreur du client" }]
+        : [{ text: [order.adresse, order.quartier, order.zone].filter(Boolean).join(", ") }, { text: `${order.ville}, ${order.country}` }]),
+      { text: `Commande du ${format(order.createdAt, "d MMMM yyyy", { locale: fr })} · ${courier ? mode : `transport ${mode.toLowerCase()}`}` },
     ]);
 
     // Articles
@@ -221,7 +224,8 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       totalLine(`Transport ${mode}${w ? ` (${w})` : ""}`, money(shipping));
     } else {
       // Livraison réglée à part, sur WhatsApp : hors total de la facture.
-      totalLine(`Livraison ${mode}`, order.deliveryPaid ? (order.deliveryAmount ? `${money(order.deliveryAmount)} (à part)` : "payée à part") : "réglée à part");
+      if (courier) totalLine("Livraison", `${deliveryPriceNote(order.livraison).toLowerCase()} (hors facture)`);
+      else totalLine(`Livraison ${mode}`, order.deliveryPaid ? (order.deliveryAmount ? `${money(order.deliveryAmount)} (à part)` : "payée à part") : "réglée à part");
     }
     if (shipping > 0 && w && order.shippingRate) {
       doc.fillColor(MUTED).fontSize(8).text(`${w} × ${money(order.shippingRate)}/kg`, totalsX, y - 5, { width: 240 });

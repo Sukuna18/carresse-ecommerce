@@ -10,7 +10,7 @@ import { applyOrderAction } from "@/lib/order-admin";
 import { absoluteUrl } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { getShopSettings } from "@/lib/shop-settings";
-import { deliveryChargedOnline, quoteDelivery } from "@/lib/delivery";
+import { deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
 import { paymentFeeFor } from "@/lib/payment-fees";
@@ -23,9 +23,10 @@ const schema = z.object({
   // Commande par téléphone / en boutique : l'e-mail est facultatif.
   email: z.string().trim().email().max(254).or(z.literal("")).optional().default(""),
   telephone: text(40).min(1),
-  adresse: text(300).min(1),
+  /** Facultative quand le client envoie son propre livreur (mode « courier »). */
+  adresse: text(300).optional().default(""),
   quartier: text(120).nullish(),
-  ville: text(120).min(1),
+  ville: text(120).optional().default(""),
   notes: text(1000).nullish(),
   /** Option de livraison de la boutique (zone, ou mode au kilo), comme au checkout. */
   livraison: text(60).min(1),
@@ -71,6 +72,9 @@ export async function POST(req: NextRequest) {
     const quote = quoteDelivery(settings, body.livraison, shippingWeight);
     if (!quote) return NextResponse.json({ message: "Choisissez une option de livraison." }, { status: 400 });
     const shipping = deliveryChargedOnline(settings.deliveryMode) ? quote.fee : 0;
+    if (deliveryNeedsAddress(settings.deliveryMode, body.livraison) && (!body.adresse || !body.ville)) {
+      return NextResponse.json({ message: "Indiquez l'adresse et la ville de livraison." }, { status: 400 });
+    }
     // Frais PayPal seulement si le client paiera en ligne par PayPal (pas pour une commande déjà payée).
     const paymentFee = body.paid ? 0 : paymentFeeFor(settings, body.paiement, subtotal - discount + shipping);
     const order = await prisma.order.create({
@@ -84,9 +88,9 @@ export async function POST(req: NextRequest) {
         telephone: body.telephone,
         country: "Sénégal",
         countryCode: "SN",
-        adresse: body.adresse,
+        adresse: body.adresse || "Récupérée par le livreur du client",
         quartier: body.quartier || null,
-        ville: body.ville,
+        ville: body.ville || "—",
         notes: body.notes || null,
         livraison: quote.livraison,
         paiement: body.paiement,

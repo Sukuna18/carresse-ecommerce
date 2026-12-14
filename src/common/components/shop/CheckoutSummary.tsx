@@ -6,6 +6,7 @@ export default function CheckoutSummary({
   discount,
   livraisonLabel = "Livraison",
   livraisonFee = null,
+  livraisonNote = "sur WhatsApp",
   total,
   payNote,
   paymentFee = 0,
@@ -15,6 +16,8 @@ export default function CheckoutSummary({
   livraisonLabel?: string;
   /** Frais payés avec la commande ; null : réglés à part sur WhatsApp. */
   livraisonFee?: number | null;
+  /** Ce qui s'affiche à la place du prix quand la livraison n'est pas encaissée. */
+  livraisonNote?: string;
   total: number;
   /** Rappel du montant réellement payé en FCFA quand l'affichage est dans une autre devise. */
   payNote?: string | null;
@@ -52,7 +55,7 @@ export default function CheckoutSummary({
           <div className="flex justify-between text-sm">
             <span className="text-stone-500">{livraisonLabel}</span>
             {livraisonFee == null ? (
-              <span className="text-stone-500">sur WhatsApp</span>
+              <span className="text-stone-500">{livraisonNote}</span>
             ) : (
               <span>{livraisonFee > 0 ? formatPrice(livraisonFee) : "Offerte"}</span>
             )}

@@ -6,13 +6,46 @@
  *                 convient ensuite sur WhatsApp ; le site n'encaisse que les produits.
  *  - "per_kg"   : import, transport au kilo (Express / Fret) payé avec la commande.
  *                 Nécessite le module importLogistics (src/config/brand.ts).
+ *  - "courier"  : propre à Caresse. La boutique ne gère plus le prix de la livraison : le client
+ *                 envoie son livreur récupérer la commande, ou la boutique lui en envoie un et le
+ *                 prix se convient directement avec ce livreur. Aucun prix affiché, rien d'encaissé.
  *
  * Calcul pur, partagé par le serveur (source de vérité) et l'affichage.
  */
 import { shippingFee, type ShippingRates } from "@/lib/shipping";
 
-export type DeliveryMode = "zones" | "whatsapp" | "per_kg";
-export const DELIVERY_MODES: DeliveryMode[] = ["zones", "whatsapp", "per_kg"];
+export type DeliveryMode = "zones" | "whatsapp" | "per_kg" | "courier";
+export const DELIVERY_MODES: DeliveryMode[] = ["zones", "whatsapp", "per_kg", "courier"];
+
+/** Mode « courier » : les deux choix proposés au client (noms enregistrés sur la commande). */
+export const COURIER_OWN = { id: "mon-livreur", name: "J'envoie mon livreur", delay: "Votre livreur récupère la commande auprès de la boutique" };
+export const COURIER_SHOP = { id: "livreur-boutique", name: "La boutique m'envoie un livreur", delay: "Prix de la livraison à voir directement avec le livreur" };
+
+/** Choix de livreur d'une commande (d'après le nom enregistré), null pour les autres modes. */
+export function courierChoice(livraison: string | null | undefined): "own" | "shop" | null {
+  if (livraison === COURIER_OWN.name || livraison === COURIER_OWN.id) return "own";
+  if (livraison === COURIER_SHOP.name || livraison === COURIER_SHOP.id) return "shop";
+  return null;
+}
+
+/** Faut-il une adresse de livraison ? Non quand le client envoie son propre livreur. */
+export const deliveryNeedsAddress = (mode: DeliveryMode, optionId: string) => !(mode === "courier" && optionId === COURIER_OWN.id);
+
+/** Phrase qui explique la livraison quand le site ne l'encaisse pas (e-mail de confirmation, suivi). */
+export function deliveryOffSiteNote(livraison: string | null | undefined) {
+  const choice = courierChoice(livraison);
+  if (choice === "own") return "Votre livreur récupère la commande auprès de la boutique : nous vous écrivons sur WhatsApp pour convenir du moment.";
+  if (choice === "shop") return "La boutique vous envoie un livreur. Le prix de la livraison se règle directement avec lui, il n'est pas payé sur le site.";
+  return "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
+}
+
+/** Ce que le client lit à la place d'un prix de livraison (récapitulatifs, e-mails, facture). */
+export function deliveryPriceNote(livraison: string | null | undefined) {
+  const choice = courierChoice(livraison);
+  if (choice === "own") return "Par votre livreur";
+  if (choice === "shop") return "À régler au livreur";
+  return "Sur WhatsApp";
+}
 
 export type DeliveryZone = { id: string; name: string; price: number; delay: string };
 
@@ -28,6 +61,9 @@ export type DeliverySettings = ShippingRates & { deliveryMode: DeliveryMode; del
 export type DeliveryOption = { id: string; name: string; delay: string; price: number | null; perKg?: number };
 
 export function deliveryOptions(settings: DeliverySettings): DeliveryOption[] {
+  if (settings.deliveryMode === "courier") {
+    return [COURIER_SHOP, COURIER_OWN].map((o) => ({ ...o, price: null }));
+  }
   if (settings.deliveryMode === "per_kg") {
     return [
       { id: "express", name: "Express", delay: settings.expressDelay, price: null, perKg: settings.expressPerKg },
@@ -43,7 +79,7 @@ export function deliveryOptions(settings: DeliverySettings): DeliveryOption[] {
 }
 
 /** Les frais de livraison sont-ils encaissés par le site ? */
-export const deliveryChargedOnline = (mode: DeliveryMode) => mode !== "whatsapp";
+export const deliveryChargedOnline = (mode: DeliveryMode) => mode === "zones" || mode === "per_kg";
 
 export type DeliveryQuote = {
   /** Enregistré sur la commande (nom de la zone ou « express » / « fret »). */

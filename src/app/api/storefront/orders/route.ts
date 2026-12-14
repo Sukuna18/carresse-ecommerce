@@ -12,7 +12,7 @@ import { orderToken, trackingPath } from "@/lib/invoice-link";
 import { sendOrderConfirmationEmail } from "@/lib/order-confirmation-email";
 import { makeOrderReference, OrderError, priceOrderItems } from "@/lib/order-pricing";
 import { evaluatePromo } from "@/lib/storefront/promo";
-import { deliveryChargedOnline, quoteDelivery } from "@/lib/delivery";
+import { deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
 import { paymentFeeFor } from "@/lib/payment-fees";
@@ -26,10 +26,11 @@ const orderSchema = z.object({
   telephone: text(40).min(1),
   country: text(80).optional(),
   countryCode: text(8).optional(),
-  adresse: text(300).min(1),
+  /** Facultative quand le client envoie son propre livreur (mode « courier »). */
+  adresse: text(300).optional().default(""),
   quartier: text(120).nullish(),
   zone: text(120).nullish(),
-  ville: text(120).min(1),
+  ville: text(120).optional().default(""),
   notes: text(1000).nullish(),
   /** Option de livraison choisie (identifiant de zone, ou « express » / « fret »). */
   livraison: text(60).min(1),
@@ -92,6 +93,12 @@ export async function POST(req: NextRequest) {
   const quote = quoteDelivery(settings, body.livraison, shippingWeight);
   if (!quote) return NextResponse.json({ message: "Choisissez une option de livraison." }, { status: 400 });
   const shipping = deliveryChargedOnline(settings.deliveryMode) ? quote.fee : 0;
+  const needsAddress = deliveryNeedsAddress(settings.deliveryMode, body.livraison);
+  if (needsAddress && (!body.adresse || !body.ville)) {
+    return NextResponse.json({ message: "Indiquez votre adresse et votre ville de livraison." }, { status: 400 });
+  }
+  const adresse = body.adresse || "Récupérée par le livreur du client";
+  const ville = body.ville || "—";
   const shippingRate = settings.deliveryMode === "per_kg" ? quote.rate : null;
 
   // ── Commande + code promo dans une seule transaction ───────────────────
@@ -129,10 +136,10 @@ export async function POST(req: NextRequest) {
           telephone: body.telephone,
           country: body.country || "Sénégal",
           countryCode: body.countryCode || "SN",
-          adresse: body.adresse,
+          adresse,
           quartier: body.quartier || null,
           zone: body.zone || null,
-          ville: body.ville,
+          ville,
           notes: body.notes || null,
           livraison: quote.livraison,
           paiement: body.paiement,

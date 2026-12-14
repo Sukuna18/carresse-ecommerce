@@ -152,6 +152,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
 
   const modes: { value: DeliveryMode; label: string }[] = [
     { value: "zones", label: "Prix par zone" },
+    { value: "courier", label: "Avec un livreur" },
     { value: "whatsapp", label: "Sur WhatsApp" },
     ...(BRAND.modules.importLogistics ? [{ value: "per_kg" as const, label: "Au kilo" }] : []),
   ];
@@ -250,12 +251,14 @@ function SettingsForm({ settings }: { settings: Settings }) {
           <p className="text-[0.84rem] text-[#57534E]">
             {draft.deliveryMode === "zones"
               ? "Le client choisit sa zone ; le prix est ajouté à la commande et payé en ligne."
+              : draft.deliveryMode === "courier"
+                ? "La boutique ne gère pas le prix de la livraison. Le client choisit : « J'envoie mon livreur » (il le fait récupérer la commande, sans adresse) ou « La boutique m'envoie un livreur » (prix à voir directement avec le livreur). Aucun prix affiché, le site n'encaisse que les produits."
               : draft.deliveryMode === "whatsapp"
                 ? "Le client choisit une option, sans prix. Les frais se fixent ensuite avec lui sur WhatsApp ; le site n'encaisse que les produits."
                 : "Transport au poids (Express / Fret), calculé selon le poids des produits et payé avec la commande."}
           </p>
 
-          {draft.deliveryMode !== "per_kg" ? (
+          {draft.deliveryMode !== "per_kg" && draft.deliveryMode !== "courier" ? (
             <div className="flex flex-col gap-2">
               {draft.zones.map((zone, i) => (
                 <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-[#E7E5E4] p-3 sm:grid-cols-[1.3fr_0.8fr_1.2fr_auto]">

@@ -7,7 +7,7 @@ import { Plus, Search, Trash2, UserRound } from "lucide-react";
 import { useFetch, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { useStorefrontSettings } from "@/common/components/shop/CurrencySwitcher";
-import { deliveryChargedOnline, deliveryOptions } from "@/lib/delivery";
+import { deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions } from "@/lib/delivery";
 import { PAYMENT_LABELS, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor } from "@/lib/payment-fees";
 import { orderLabel } from "@/lib/order-label";
@@ -184,6 +184,8 @@ export default function NouvelleCommande() {
   const charged = settings ? deliveryChargedOnline(settings.deliveryMode) : false;
   const shipping = charged && option?.price != null ? option.price : 0;
   const perKg = charged && option?.perKg != null;
+  // Le client envoie son propre livreur : pas d'adresse de livraison à saisir.
+  const needsAddress = settings ? deliveryNeedsAddress(settings.deliveryMode, livraison) : true;
   // Frais PayPal seulement si le client paiera en ligne par PayPal.
   const fee =
     !paid && paiement && settings
@@ -191,7 +193,12 @@ export default function NouvelleCommande() {
       : 0;
   const total = subtotal - discountValue + shipping + fee;
   const ready =
-    customer.prenom.trim() && customer.telephone.trim() && customer.adresse.trim() && customer.ville.trim() && lines.length > 0 && livraison && paiement;
+    customer.prenom.trim() &&
+    customer.telephone.trim() &&
+    (!needsAddress || (customer.adresse.trim() && customer.ville.trim())) &&
+    lines.length > 0 &&
+    livraison &&
+    paiement;
 
   const { mutate: create, isPending: saving } = useMutationApi<{ order: { id: number; reference: string; number?: number | null } }, Record<string, unknown>>(
     "/orders/new",
@@ -362,7 +369,9 @@ export default function NouvelleCommande() {
                 ))}
               </Select>
               <p className="mt-2 text-[0.78rem] text-[#78716C]">
-                {!charged
+                {settings?.deliveryMode === "courier"
+                  ? "Pas de prix ni d'encaissement : le client envoie son livreur, ou vous lui en envoyez un et il règle la livraison directement avec lui."
+                  : !charged
                   ? "Le prix de la livraison se fixe ensuite avec le client sur WhatsApp."
                   : perKg
                     ? "Prix au kilo, calculé à la création d'après le poids des articles."

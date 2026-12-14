@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ZONES, deliveryOptions, normalizeZones, quoteDelivery, type DeliverySettings } from "./delivery";
+import { COURIER_OWN, COURIER_SHOP, DEFAULT_ZONES, courierChoice, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote, normalizeZones, quoteDelivery, type DeliverySettings } from "./delivery";
 
 const base: DeliverySettings = {
   expressPerKg: 10000,
@@ -40,5 +40,22 @@ describe("livraison", () => {
       { id: "medina-plateau-2", name: "Médina / Plateau", price: 2000, delay: "24 h" },
       { id: "thies", name: "Thiès", price: 0, delay: "" },
     ]);
+  });
+
+  it("avec un livreur (Caresse) : deux choix sans prix, rien d'encaissé, pas d'adresse pour son propre livreur", () => {
+    const settings: DeliverySettings = { ...base, deliveryMode: "courier" };
+    const options = deliveryOptions(settings);
+    expect(options.map((o) => o.id)).toEqual([COURIER_SHOP.id, COURIER_OWN.id]);
+    expect(options.every((o) => o.price === null)).toBe(true);
+    expect(deliveryChargedOnline("courier")).toBe(false);
+    expect(quoteDelivery(settings, COURIER_OWN.id, 1)).toEqual({ livraison: COURIER_OWN.name, fee: 0, rate: null });
+    expect(deliveryNeedsAddress("courier", COURIER_OWN.id)).toBe(false);
+    expect(deliveryNeedsAddress("courier", COURIER_SHOP.id)).toBe(true);
+    expect(deliveryNeedsAddress("zones", "dakar")).toBe(true);
+    expect(courierChoice(COURIER_OWN.name)).toBe("own");
+    expect(courierChoice(COURIER_SHOP.name)).toBe("shop");
+    expect(courierChoice("Dakar")).toBeNull();
+    expect(deliveryPriceNote(COURIER_SHOP.name)).toBe("À régler au livreur");
+    expect(deliveryPriceNote("Dakar")).toBe("Sur WhatsApp");
   });
 });

@@ -1,6 +1,7 @@
 // Types et constantes d'affichage partagés par la liste et la fiche commande.
 import type { Tone } from "@/common/components/admin/kit";
 import { orderLabel } from "@/lib/order-label";
+import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -157,12 +158,12 @@ export function buildReceipt(order: Order, money: (v: number | string) => string
     "",
     `Sous-total : ${money(order.subtotal)}`,
     discount > 0 ? `Remise : -${money(discount)}` : null,
-    shipping > 0 ? `Transport : ${money(shipping)}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
+    shipping > 0 ? `Transport : ${money(shipping)}` : courierChoice(order.livraison) ? `Livraison : ${deliveryPriceNote(order.livraison).toLowerCase()}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
     fee > 0 ? `Frais ${PAYMENT_LABELS[order.paiement] ?? "de paiement"} : ${money(fee)}` : null,
     `Total : ${money(order.total)}`,
     "",
     paid ? "Paiement : reçu, merci ✅" : `Paiement : ${PAYMENT_LABELS[order.paiement] ?? order.paiement} (en attente)`,
-    `Livraison à : ${fullAddress(order)}`,
+    courierChoice(order.livraison) === "own" ? "Livraison : récupérée par votre livreur" : `Livraison à : ${fullAddress(order)}`,
     invoiceUrl || trackUrl ? "" : null,
     trackUrl ? `📦 Suivre votre commande : ${trackUrl}` : null,
     invoiceUrl ? `📄 Votre facture : ${invoiceUrl}` : null,

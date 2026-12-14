@@ -42,6 +42,26 @@ describe("passer une commande", () => {
     expect(Number(order.total)).toBe(5000);
   });
 
+  it("avec un livreur : prix jamais encaissé ; son propre livreur sans adresse, celui de la boutique avec", async () => {
+    await setShopSettings({ deliveryMode: "courier" });
+    const product = await createProduct({ price: 5000 });
+    const own = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "mon-livreur", adresse: "", ville: "" })));
+    expect(own.status).toBe(201);
+    const { order } = await readJson<Created & { order: { livraison: string; adresse: string } }>(own);
+    expect(order.livraison).toBe("J'envoie mon livreur");
+    expect(order.adresse).toBe("Récupérée par le livreur du client");
+    expect(Number(order.shipping)).toBe(0);
+    expect(Number(order.total)).toBe(5000);
+
+    const missing = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "livreur-boutique", adresse: "", telephone: "+221 77 999 88 77" })));
+    expect(missing.status).toBe(400);
+    const shop = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "livreur-boutique", telephone: "+221 77 999 88 76" })));
+    const placed = await readJson<Created & { order: { livraison: string; adresse: string } }>(shop);
+    expect(placed.order.livraison).toBe("La boutique m'envoie un livreur");
+    expect(placed.order.adresse).toBe("Rue 10");
+    expect(Number(placed.order.shipping)).toBe(0);
+  });
+
   it("au kilo sans le module import : ramené aux zones", async () => {
     await setShopSettings({ deliveryMode: "per_kg" });
     const product = await createProduct({ price: 5000, weight: 2 });
