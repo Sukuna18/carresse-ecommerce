@@ -1,4 +1,6 @@
 "use client";
+import PhoneInput from "./PhoneInput";
+import { INVALID_PHONE, isValidPhone } from "@/lib/phone";
 import CardPaymentSheet from "./CardPaymentSheet";
 import { CardBrands, StripeMark } from "./PaymentLogos";
 import { PayPalMark, goToPayPal, paypalEuros } from "./PayPalPayment";
@@ -269,6 +271,10 @@ export default function CheckoutContent() {
       toastMessage("Prénom et téléphone requis", "error");
       return;
     }
+    if (target === "livraison" && !isValidPhone(form.telephone)) {
+      toastMessage(INVALID_PHONE, "error");
+      return;
+    }
     if (target === "livraison" && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
       toastMessage("Email valide requis (il sert au suivi de commande)", "error");
       return;
@@ -487,14 +493,14 @@ export default function CheckoutContent() {
                   <input className={inputCls} value={form.nom} onChange={(e) => update("nom", e.target.value)} placeholder={sample.nom} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelCls}>Email</label>
                   <input className={inputCls} type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder={sample.email} />
                 </div>
                 <div>
                   <label className={labelCls}>Téléphone *</label>
-                  <input className={inputCls} value={form.telephone} onChange={(e) => update("telephone", e.target.value)} placeholder="+221 77 000 00 00" />
+                  <PhoneInput className={inputCls} value={form.telephone} onChange={(v) => update("telephone", v)} />
                 </div>
               </div>
               <button onClick={() => goToStep("livraison")} className="bg-shop-accent px-8 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-shop-accent-dark rounded-full">

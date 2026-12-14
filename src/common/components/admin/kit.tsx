@@ -396,7 +396,7 @@ export function BtnLink({
 
 /* ─── Forms ───────────────────────────────────────────────────────────────── */
 
-const INPUT_CLASS =
+export const INPUT_CLASS =
   "w-full rounded-xl border border-[#E2DBD6] bg-white px-3.5 text-[0.95rem] font-medium text-[#1C1917] outline-none transition placeholder:font-normal placeholder:text-[#A8A29E] focus:border-shop-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--shop-accent)_12%,transparent)]";
 
 export function Field({

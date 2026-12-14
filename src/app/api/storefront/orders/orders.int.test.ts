@@ -25,6 +25,18 @@ describe("passer une commande", () => {
     expect(accessToken).toMatch(/\./);
   });
 
+  it("téléphone contrôlé pour son pays et enregistré au format international", async () => {
+    await setShopSettings();
+    const product = await createProduct();
+    const bad = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone: "57 123 45 67" })));
+    expect(bad.status).toBe(400);
+    expect((await readJson<{ message: string }>(bad)).message).toMatch(/téléphone invalide/i);
+    const fr = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { telephone: "+33 6 12 34 56 78" })));
+    expect(fr.status).toBe(201);
+    const { order } = await readJson<Created>(fr);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).telephone).toBe("+33612345678");
+  });
+
   it("zone inconnue refusée", async () => {
     await setShopSettings();
     const product = await createProduct();

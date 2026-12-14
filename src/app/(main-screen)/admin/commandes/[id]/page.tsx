@@ -1,4 +1,5 @@
 "use client";
+import PhoneInput from "@/common/components/shop/PhoneInput";
 import { BRAND } from "@/config/brand";
 
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
@@ -56,6 +57,7 @@ import {
   Thumb,
   TwoColumns,
   money,
+  INPUT_CLASS,
 } from "@/common/components/admin/kit";
 import {
   PAYMENT_LABELS,
@@ -1046,7 +1048,7 @@ export default function AdminCommandeDetail() {
               </Field>
             </div>
             <Field label="Téléphone">
-              <TextInput inputMode="tel" value={editing.telephone} onChange={(event) => setEditing({ ...editing, telephone: event.target.value })} />
+              <PhoneInput className={INPUT_CLASS} value={editing.telephone} onChange={(v) => setEditing({ ...editing, telephone: v })} />
             </Field>
             <Field label="Email">
               <TextInput inputMode="email" value={editing.email} onChange={(event) => setEditing({ ...editing, email: event.target.value })} />

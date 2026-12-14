@@ -1,4 +1,6 @@
 "use client";
+import PhoneInput from "./PhoneInput";
+import { INVALID_PHONE, isValidPhone } from "@/lib/phone";
 import { useState } from "react";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import customerAxios from "@/lib/axios/customerAxios";
@@ -73,6 +75,7 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
     if (!reg.prenom || !reg.nom || !reg.telephone || !reg.email || !reg.password) {
       return toastMessage("Merci de remplir tous les champs obligatoires", "error");
     }
+    if (!isValidPhone(reg.telephone)) return toastMessage(INVALID_PHONE, "error");
     handleAuth("/customer/register", reg);
   };
 
@@ -177,7 +180,7 @@ export default function CustomerAuthForms({ onSuccess }: { onSuccess?: () => voi
           </div>
           <div>
             <label className={labelCls}>Téléphone *</label>
-            <input className={inputCls} value={reg.telephone} onChange={(e) => setReg((s) => ({ ...s, telephone: e.target.value }))} placeholder="+221 77 000 00 00" />
+            <PhoneInput className={inputCls} value={reg.telephone} onChange={(v) => setReg((s) => ({ ...s, telephone: v }))} />
           </div>
           <div>
             <label className={labelCls}>Email *</label>

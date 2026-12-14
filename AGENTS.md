@@ -200,6 +200,10 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
 - Chaque page s'ouvre en haut, sauf au retour arrière (`ScrollToTop`).
 - La PWA doit rester installable : manifest, `sw.js`, bannière d'installation, écrans de
   lancement iOS.
+- Téléphones (comme nadirbeauty) : champ `PhoneInput` (drapeau, indicatif, liste des pays avec
+  recherche, mise en forme pendant la saisie). Le numéro est contrôlé pour son pays
+  (`libphonenumber-js`, `src/lib/phone.ts`) dans le navigateur **et** sur le serveur, puis enregistré
+  au format international (`+221771234567`) ; `formatPhone()` pour l'afficher. Drapeaux : `public/flags`.
 - Montants : utilise `formatMoney()` (`src/lib/money.ts`), qui affiche par exemple « 12 500 FCFA ».
 - Commandes : on montre le **numéro lisible** « #27 » (`orderLabel()`, `src/lib/order-label.ts`)
   partout où une personne voit la commande (admin, e-mails, facture, WhatsApp, notifications,

@@ -1,4 +1,6 @@
 "use client";
+import PhoneInput from "./PhoneInput";
+import { INVALID_PHONE, isValidPhone } from "@/lib/phone";
 import { PAYMENT_LABELS, isManualMethod } from "@/lib/payments";
 import { usePrice } from "@/store/useCurrencyStore";
 import { useState, useEffect, useCallback } from "react";
@@ -283,6 +285,7 @@ function InfosTab({ customer }: { customer: Customer }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidPhone(form.telephone)) return toastMessage(INVALID_PHONE, "error");
     setLoading(true);
     try {
       const res = await customerAxios.put<{ customer: Customer }>("/customer/me", form);
@@ -316,7 +319,7 @@ function InfosTab({ customer }: { customer: Customer }) {
       </div>
       <div>
         <label className={labelCls}>Téléphone *</label>
-        <input className={inputCls} value={form.telephone} onChange={(e) => up("telephone", e.target.value)} />
+        <PhoneInput className={inputCls} value={form.telephone} onChange={(v) => up("telephone", v)} />
       </div>
       <div>
         <label className={labelCls}>Adresse</label>

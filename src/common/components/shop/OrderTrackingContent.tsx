@@ -1,4 +1,5 @@
 "use client";
+import { formatPhone } from "@/lib/phone";
 import { PayPalButton } from "./PayPalPayment";
 import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
@@ -390,7 +391,7 @@ export default function OrderTrackingContent({
               <p className="text-sm text-shop-ink-soft">{order.ville}, {order.country}</p>
             </>
           )}
-          {order.access === "full" ? <p className="mt-2 text-sm text-shop-ink-soft">{order.telephone}</p> : null}
+          {order.access === "full" ? <p className="mt-2 text-sm text-shop-ink-soft">{formatPhone(order.telephone)}</p> : null}
           <p className="mt-3 text-xs font-semibold text-shop-muted">
             Livraison : {SHIPPING_LABELS[order.livraison] ?? order.livraison}
           </p>

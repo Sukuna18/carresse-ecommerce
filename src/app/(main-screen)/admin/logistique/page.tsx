@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/phone";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -220,7 +221,7 @@ function PreparationTab({ orders, livreurs, onDone }: { orders: Order[]; livreur
                   </p>
                   <a href={`tel:${order.telephone}`} className="mt-1 flex items-center gap-2 text-[0.86rem] font-semibold text-[#1C1917]">
                     <Phone className="h-4 w-4 text-[#A8A29E]" />
-                    {order.telephone}
+                    {formatPhone(order.telephone)}
                   </a>
                   <ul className="mt-3 flex flex-col gap-2">
                     {order.items.map((item, i) => (

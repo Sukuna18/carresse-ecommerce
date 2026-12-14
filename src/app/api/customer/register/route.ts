@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, CUSTOMER_COOKIE } from "@/lib/customer-auth";
 import bcrypt from "bcryptjs";
@@ -20,6 +21,8 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    const phone = normalizePhoneNumber(String(telephone));
+    if (!phone) return NextResponse.json({ message: INVALID_PHONE }, { status: 400 });
     if (String(password).length < 8) {
       return NextResponse.json({ message: "Mot de passe : 8 caractères minimum" }, { status: 400 });
     }
@@ -36,7 +39,7 @@ export async function POST(req: NextRequest) {
         password: hashed,
         nom: nom.trim(),
         prenom: prenom.trim(),
-        telephone: telephone.trim(),
+        telephone: phone,
         adresse: adresse?.trim() || null,
         quartier: quartier?.trim() || null,
         ville: ville?.trim() || null,

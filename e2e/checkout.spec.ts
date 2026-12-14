@@ -16,7 +16,7 @@ test("achat complet sans compte, paiement Wave, suivi par le lien signé", async
   await page.locator("xpath=//label[contains(., 'Prénom')]/following-sibling::input").fill("E2E");
   await page.locator("xpath=//label[normalize-space()='Nom']/following-sibling::input").fill("Test");
   await page.locator("input[type=email]").fill(e2eEmail());
-  await page.getByPlaceholder("+221 77 000 00 00").fill("+221 70 000 00 99");
+  await page.locator("input[type=tel]").fill("70 000 00 99");
   await page.getByRole("button", { name: /continuer vers la livraison/i }).click();
 
   await page.getByPlaceholder("Rue 10, Cité Keur Gorgui").fill("Rue des tests");

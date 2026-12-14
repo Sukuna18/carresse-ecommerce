@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/phone";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -158,7 +159,7 @@ export default function AbandonedPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[1rem] font-extrabold text-[#1C1917]">{cart.name || "Sans nom"}</p>
                       <p className="text-[0.82rem] text-[#78716C]">
-                        {cart.phone}
+                        {formatPhone(cart.phone)}
                         {cart.email ? ` · ${cart.email}` : ""}
                         {cart.ville ? ` · ${cart.ville}` : ""} · {ago(cart.updatedAt)}
                       </p>

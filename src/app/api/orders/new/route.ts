@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: missingCart ? "Ajoutez au moins un article" : "Champs obligatoires manquants ou invalides" }, { status: 400 });
   }
   const body = parsed.data;
+  const telephone = normalizePhoneNumber(body.telephone);
+  if (!telephone) return NextResponse.json({ message: INVALID_PHONE }, { status: 400 });
+  body.telephone = telephone;
   const settings = await getShopSettings();
   // À payer en ligne : seulement un moyen configuré. Déjà payée (argent reçu) : n'importe lequel.
   const cardEnabled = stripeConfigured && Boolean(process.env.STRIPE_PUBLISHABLE_KEY);

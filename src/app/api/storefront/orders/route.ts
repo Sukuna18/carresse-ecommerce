@@ -1,4 +1,5 @@
 import { alertNewOrder } from "@/lib/admin-alerts";
+import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
@@ -69,6 +70,10 @@ export async function POST(req: NextRequest) {
     );
   }
   const body = parsed.data;
+  // Numéro contrôlé pour son pays, enregistré au format international (+221…).
+  const telephone = normalizePhoneNumber(body.telephone);
+  if (!telephone) return NextResponse.json({ message: INVALID_PHONE }, { status: 400 });
+  body.telephone = telephone;
   // Même numéro : 6 commandes par heure.
   if (!memoryLimit(`order:phone:${phoneKey(body.telephone)}`, 6, HOUR)) {
     return NextResponse.json(TOO_MANY_REQUESTS, { status: 429 });

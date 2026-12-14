@@ -1,5 +1,7 @@
 "use client";
 
+import PhoneInput from "@/common/components/shop/PhoneInput";
+import { formatPhone, isValidPhone } from "@/lib/phone";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "nextjs-toploader/app";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +30,7 @@ import {
   Thumb,
   TwoColumns,
   money,
+  INPUT_CLASS,
 } from "@/common/components/admin/kit";
 
 type ProductOption = { id: number; name: string; values: { id: number; value: string }[] };
@@ -194,7 +197,7 @@ export default function NouvelleCommande() {
   const total = subtotal - discountValue + shipping + fee;
   const ready =
     customer.prenom.trim() &&
-    customer.telephone.trim() &&
+    isValidPhone(customer.telephone) &&
     (!needsAddress || (customer.adresse.trim() && customer.ville.trim())) &&
     lines.length > 0 &&
     livraison &&
@@ -267,7 +270,7 @@ export default function NouvelleCommande() {
                               {entry.prenom} {entry.nom}
                             </span>
                             <span className="block truncate text-[0.8rem] text-[#78716C]">
-                              {entry.telephone} · {entry.ville}
+                              {formatPhone(entry.telephone)} · {entry.ville}
                             </span>
                           </span>
                         </button>
@@ -284,7 +287,7 @@ export default function NouvelleCommande() {
                   </Field>
                 </div>
                 <Field label="Téléphone *">
-                  <TextInput inputMode="tel" value={customer.telephone} onChange={set("telephone")} placeholder="77 123 45 67" autoComplete="off" />
+                  <PhoneInput className={INPUT_CLASS} value={customer.telephone} onChange={(v) => setCustomer((c) => ({ ...c, telephone: v }))} autoComplete="off" />
                 </Field>
                 <Field label="E-mail" hint="Facultatif : pour lui envoyer le suivi et la facture.">
                   <TextInput inputMode="email" value={customer.email} onChange={set("email")} autoComplete="off" />

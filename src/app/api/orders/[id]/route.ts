@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
@@ -93,6 +94,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Action, paiement ou informations client requis" }, { status: 400 });
   const { status, customer, paymentStatus, delivery, message } = parsed.data;
+  if (customer) {
+    const telephone = normalizePhoneNumber(customer.telephone);
+    if (!telephone) return NextResponse.json({ message: INVALID_PHONE }, { status: 400 });
+    customer.telephone = telephone;
+  }
 
   const existing = await prisma.order.findUnique({ where: { id: orderId } });
   if (!existing) return NextResponse.json({ message: "Commande introuvable" }, { status: 404 });
