@@ -14,7 +14,7 @@ import CustomerAuthForms from "./CustomerAuthForms";
 import RememberedOrders from "./RememberedOrders";
 import PushOptIn from "./PushOptIn";
 import { forgetOrders, readRememberedOrders } from "@/lib/my-orders";
-import { trackingLabel } from "@/lib/import-lots";
+import { orderStatusLabel } from "@/lib/order-journey";
 import ProductCard, { type Product } from "./ProductCard";
 import { orderLabel } from "@/lib/order-label";
 
@@ -183,7 +183,7 @@ function OrdersTab() {
       {orders.map((o) => {
         const base = STATUS_LABEL[o.status] ?? STATUS_LABEL.PENDING;
         // Étape d'import (lot) plus parlante que le statut brut.
-        const st = o.status === "CANCELLED" ? base : { label: trackingLabel(o), cls: base.cls };
+        const st = o.status === "CANCELLED" ? base : { label: orderStatusLabel(o), cls: base.cls };
         return (
           <div key={o.id} className="rounded-md border border-[#eee] p-3">
             <div className="flex items-center justify-between">

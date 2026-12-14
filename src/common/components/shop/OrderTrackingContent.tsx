@@ -14,10 +14,13 @@ import { useStorefrontSettings } from "./CurrencySwitcher";
 import { MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor } from "@/lib/payment-fees";
 import { ContentLoader } from "@/common/components/ui/content-loader";
-import OrderStatusSteps, { orderStateLabel, type TrackedLot } from "./OrderStatusSteps";
+import OrderStatusSteps, { type TrackedLot } from "./OrderStatusSteps";
 import { isOrderAlert, ORDER_ALERT_CUSTOMER, ORDER_ALERT_ICONS } from "@/lib/delivery-alerts";
 import { shopWhatsappUrl } from "@/lib/shop-info";
 import { orderLabel } from "@/lib/order-label";
+import { orderNumberText } from "@/lib/order-journey";
+import { BRAND } from "@/config/brand";
+import { MessageCircle } from "lucide-react";
 
 /** Reçu de paiement envoyé et en cours de vérification (sauf si la boutique ne trouve pas le paiement). */
 function proofPending(order: Order) {
@@ -233,10 +236,12 @@ export default function OrderTrackingContent({
   }, [order, token]);
 
   if (isLoading || !order) return <ContentLoader />;
+  const brand = BRAND.name.toUpperCase();
+  const delivered = order.status === "DELIVERED";
   const refresh = () => queryClient.invalidateQueries({ queryKey: [`order-${orderId}`] });
   // Paiement encore à faire, sans reçu en attente de vérification : le moyen peut changer.
   // Un reçu déjà envoyé (même signalé « paiement non reçu ») : on renvoie un reçu du même moyen, sans changer.
-  const canSwitch = order.access === "full" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt;
+  const canSwitch = order.access === "full" && order.status !== "CANCELLED" && order.status !== "DELIVERED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt;
   const available = settings?.paymentMethods ?? [];
   const method: string = canSwitch && payWith ? payWith : order.paiement;
   // Total avec ce moyen : même calcul que le serveur (frais PayPal ajoutés ou retirés).
@@ -269,26 +274,40 @@ export default function OrderTrackingContent({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mb-8">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-shop-muted">Commande</p>
-        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-shop-ink sm:text-3xl">{orderLabel(order)}</h1>
-        <p className="mt-1 text-sm text-shop-muted">
-          {orderStateLabel(order)} ·{" "}
-          {new Date(order.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+      <div className="mb-8 text-center">
+        <p className="text-[2rem] font-bold leading-none tracking-[0.02em] text-shop-gold">{brand}</p>
+        <p className="mt-3 text-[0.8rem] font-medium uppercase tracking-[0.12em] text-shop-ink-soft">Votre expérience</p>
+        <h1 className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-shop-ink sm:text-[2rem]">
+          {order.status === "CANCELLED"
+            ? "Votre commande a été annulée."
+            : delivered
+              ? `Votre ${BRAND.name} est arrivée.`
+              : `Votre ${BRAND.name} est en chemin.`}
+        </h1>
+        <p className="mx-auto mt-2 max-w-md text-[0.98rem] text-shop-muted">
+          {order.status === "CANCELLED" ? "Une question ? Écrivez-nous, nous sommes là pour vous." : "Chaque détail est préparé avec soin, rien que pour vous."}
         </p>
       </div>
 
-      <OrderAlertBanner order={order} />
-
-      {method === "cash" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" ? (
-        <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-1 ring-shop-line sm:p-6">
-          <h2 className="text-base font-bold text-shop-ink">Paiement à la livraison</h2>
-          <p className="mt-1 text-sm text-shop-ink-soft">
-            Vous réglerez <strong className="text-shop-ink">{formatPrice(Number(order.total))}</strong> au livreur, à la réception (espèces ou mobile money).
+      {delivered ? (
+        <section className="mb-6 rounded-[22px] bg-shop-ink px-6 py-8 text-center shadow-[0_20px_50px_-24px_rgba(69,52,56,0.5)]">
+          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-shop-accent text-white">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </span>
+          <h2 className="mt-4 text-[1.45rem] font-bold text-white">Votre commande a été livrée !</h2>
+          <p className="mt-2 text-[1rem] text-white/70">Merci d&apos;avoir choisi {brand}.</p>
+          <p className="mt-4 text-[1.05rem] italic leading-relaxed text-white">
+            Nous espérons que votre nouvelle fragrance vous accompagnera dans vos plus beaux moments.
           </p>
-          {switchBlock}
+          <p className="mt-4 text-[1.05rem] text-[color-mix(in_srgb,var(--shop-accent)_75%,white)]">À très bientôt, avec douceur.</p>
+          <p className="mt-3 text-[1.35rem] font-bold tracking-[0.02em] text-shop-gold">{brand}</p>
         </section>
       ) : null}
+
+      <OrderAlertBanner order={order} />
+
 
       {method === "card" && order.status !== "CANCELLED" && order.paymentStatus !== "paid" && !proofPending(order) ? (
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
@@ -333,9 +352,26 @@ export default function OrderTrackingContent({
         </section>
       ) : null}
 
-      <div className="mb-6 rounded-2xl bg-white p-5 ring-1 ring-shop-line sm:p-7">
+      <div className="mb-6 rounded-[20px] bg-white p-5 ring-1 ring-shop-line sm:p-7">
+        <div className="mb-6 flex items-baseline justify-between gap-3 border-b border-shop-line pb-4">
+          <h2 className="text-[1.15rem] font-bold text-shop-ink">Commande {orderNumberText(order)}</h2>
+          <p className="shrink-0 text-[0.86rem] text-shop-muted">
+            {new Date(order.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+          </p>
+        </div>
         <OrderStatusSteps order={order} />
       </div>
+
+      {method === "cash" && order.status !== "CANCELLED" && order.status !== "DELIVERED" && order.paymentStatus !== "paid" ? (
+        <section id="paiement" className="mb-6 scroll-mt-28 rounded-[20px] bg-shop-accent-soft p-5 sm:p-6">
+          <h2 className="text-[1.1rem] font-bold text-shop-ink">Votre mode de paiement</h2>
+          <p className="mt-1 text-[1rem] text-shop-ink-soft">Paiement à la livraison</p>
+          <p className="mt-1 text-[0.88rem] text-shop-ink-soft">
+            À régler à la réception de votre colis : <strong className="text-shop-ink">{formatPrice(Number(order.total))}</strong> (espèces ou mobile money).
+          </p>
+          {switchBlock}
+        </section>
+      ) : null}
 
       <div className="mb-6 rounded-2xl bg-white p-5 ring-1 ring-shop-line">
         <h2 className="mb-1 font-display text-base font-bold text-shop-ink">Articles commandés</h2>
@@ -373,6 +409,16 @@ export default function OrderTrackingContent({
           <OrderTotals subtotal={order.subtotal} discount={order.discount} total={order.total} paymentFee={order.paymentFee} paiement={order.paiement} livraison={order.livraison} shippingWeight={order.shippingWeight} deliveryPaid={order.deliveryPaid} />
         </div>
       </div>
+
+      <a
+        href={shopWhatsappUrl(`Bonjour, au sujet de ma commande ${orderLabel(order)}`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-shop-line bg-white px-6 text-[1rem] font-semibold text-shop-ink transition hover:border-shop-ink"
+      >
+        <MessageCircle size={18} className="text-shop-accent" />
+        Contacter la Maison {brand}
+      </a>
     </div>
   );
 }

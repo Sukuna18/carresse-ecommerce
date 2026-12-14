@@ -118,7 +118,7 @@ export default function CheckoutConfirmation({
         <Link href="/" className="mt-5 inline-block text-[0.98rem] text-shop-accent hover:text-shop-accent-dark">
           Retour à l&apos;univers {brand}
         </Link>
-        <p className="mt-5 text-[0.86rem] text-shop-gold">Avec toute notre tendresse, l&apos;équipe {brand}.</p>
+        <p className="mt-5 text-[0.86rem] text-shop-gold">Avec toute notre tendresse, la Maison {brand}.</p>
       </div>
     </div>
   );
