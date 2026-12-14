@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { siteOrigin } from "@/lib/site";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
+import { emailConfigured } from "@/lib/email";
 import { abandonedCartMessage, unpaidOrderMessage, whatsappLink } from "@/lib/customers";
 import { cartToken, trackingPath } from "@/lib/invoice-link";
 import { formatMoney } from "@/lib/money";
@@ -91,6 +92,7 @@ export async function GET(req: NextRequest) {
       number: order.number,
       name: `${order.prenom} ${order.nom}`.trim(),
       phone: order.telephone,
+      email: order.email,
       total: Number(order.total),
       items: order.items.map((item) => ({ name: item.productName, quantity: item.quantity, image: item.productImage })),
       createdAt: order.createdAt,
@@ -106,6 +108,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     carts,
     unpaid,
+    emailEnabled: emailConfigured(),
     stats: {
       carts: carts.length,
       unpaid: unpaid.length,

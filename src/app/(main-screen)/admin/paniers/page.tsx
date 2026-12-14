@@ -31,6 +31,7 @@ type Unpaid = {
   number?: number | null;
   name: string;
   phone: string;
+  email: string | null;
   total: number;
   items: Line[];
   createdAt: string;
@@ -38,7 +39,7 @@ type Unpaid = {
   reminderCount: number;
   whatsappUrl: string | null;
 };
-type Data = { carts: Cart[]; unpaid: Unpaid[]; stats: { carts: number; unpaid: number; recovered: number; recoveredRevenue: number } };
+type Data = { carts: Cart[]; unpaid: Unpaid[]; emailEnabled?: boolean; stats: { carts: number; unpaid: number; recovered: number; recoveredRevenue: number } };
 type Tab = "carts" | "unpaid";
 
 const KEY = "admin-abandoned";
@@ -67,7 +68,7 @@ function Items({ items }: { items: Line[] }) {
 function Reminded({ count, at }: { count: number; at: string | null }) {
   return count > 0 ? (
     <Badge tone="green">
-      💬 Relancé {count > 1 ? `${count}× · ` : ""}
+      Relancé {count > 1 ? `${count}× · ` : ""}
       {at ? ago(at) : ""}
     </Badge>
   ) : (
@@ -86,14 +87,16 @@ export default function AbandonedPage() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useFetchOne<Data>(KEY, "/abandoned");
 
-  async function act(id: number, kind: "cart" | "order", action: "reminded" | "dismiss") {
+  async function act(id: number, kind: "cart" | "order", action: "reminded" | "dismiss" | "email") {
     setBusy(`${id}:${action}`);
     try {
       await myAxios.post(`/abandoned/${id}`, { kind, action });
       if (action === "dismiss") toastMessage("Panier retiré de la liste", "success");
+      if (action === "email") toastMessage("Relance envoyée par e-mail", "success");
       await queryClient.invalidateQueries({ queryKey: [KEY] });
-    } catch {
-      toastMessage("Action impossible, réessayez", "error");
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toastMessage(message || "Action impossible, réessayez", "error");
     } finally {
       setBusy(null);
     }
@@ -110,8 +113,9 @@ export default function AbandonedPage() {
   }
 
   const stats = data?.stats;
+  const emailEnabled = Boolean(data?.emailEnabled);
   return (
-    <AdminPage title="Paniers abandonnés" subtitle="Relance sur WhatsApp en un geste">
+    <AdminPage title="Paniers abandonnés" subtitle={emailEnabled ? "Relance sur WhatsApp ou par e-mail en un geste" : "Relance sur WhatsApp en un geste"}>
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-3 gap-2">
           {[
@@ -137,8 +141,8 @@ export default function AbandonedPage() {
         />
         <p className="text-[0.8rem] text-[#78716C]">
           {tab === "carts"
-            ? "Clients ayant donné leur numéro au paiement sans commander (après 30 min). Le message contient un lien qui remet leur panier et pré-remplit leurs coordonnées. Gardés 30 jours."
-            : "Commandes Wave / Orange Money sans paiement ni capture du reçu depuis plus d'une heure. Le message contient le lien de suivi pour payer et envoyer le reçu."}
+            ? "Clients ayant donné leur numéro au paiement sans commander (après 30 min). Le message (WhatsApp ou e-mail) contient un lien qui remet leur panier et pré-remplit leurs coordonnées. Gardés 30 jours."
+            : "Commandes Wave / Orange Money sans paiement ni capture du reçu depuis plus d'une heure. Le message (WhatsApp ou e-mail) contient le lien de suivi pour payer et envoyer le reçu."}
         </p>
 
         {isLoading ? (
@@ -155,6 +159,7 @@ export default function AbandonedPage() {
                       <p className="truncate text-[1rem] font-extrabold text-[#1C1917]">{cart.name || "Sans nom"}</p>
                       <p className="text-[0.82rem] text-[#78716C]">
                         {cart.phone}
+                        {cart.email ? ` · ${cart.email}` : ""}
                         {cart.ville ? ` · ${cart.ville}` : ""} · {ago(cart.updatedAt)}
                       </p>
                     </div>
@@ -173,6 +178,11 @@ export default function AbandonedPage() {
                       Ignorer
                     </Btn>
                   </div>
+                  {emailEnabled && cart.email ? (
+                    <Btn variant="ghost" block onClick={() => act(cart.id, "cart", "email")} loading={busy === `${cart.id}:email`}>
+                      ✉️ Relancer par e-mail
+                    </Btn>
+                  ) : null}
                 </Card>
               ))}
             </div>
@@ -202,6 +212,11 @@ export default function AbandonedPage() {
                   </Btn>
                   <BtnLink href={`/admin/commandes/${order.id}`}>Voir</BtnLink>
                 </div>
+                {emailEnabled && order.email ? (
+                  <Btn variant="ghost" block onClick={() => act(order.id, "order", "email")} loading={busy === `${order.id}:email`}>
+                    ✉️ Relancer par e-mail
+                  </Btn>
+                ) : null}
               </Card>
             ))}
           </div>
