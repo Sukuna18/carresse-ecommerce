@@ -15,6 +15,19 @@ import { orderLabel } from "@/lib/order-label";
  */
 
 export function MethodLogo({ method, size = 52 }: { method: ManualMethod; size?: number }) {
+  if (method === "orange_money") {
+    // Logo officiel Orange Money (les deux flèches, comme nadirbeauty), sur une pastille blanche.
+    return (
+      <span
+        role="img"
+        aria-label={PAYMENT_LABELS[method]}
+        className="grid shrink-0 place-items-center rounded-[22%] bg-white ring-1 ring-black/10"
+        style={{ width: size, height: size }}
+      >
+        <Image src={MANUAL_THEME[method].logo} alt="" width={size} height={size} className="block h-auto w-[78%]" />
+      </span>
+    );
+  }
   return (
     <Image
       src={MANUAL_THEME[method].logo}
