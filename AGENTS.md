@@ -145,7 +145,9 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
   livraison. Le client choisit « J'envoie mon livreur » (pas d'adresse demandée ; la commande porte
   « Récupérée par le livreur du client ») ou « La boutique m'envoie un livreur » (adresse demandée,
   prix vu directement avec le livreur), ou, pour l'étranger, « Envoi par GP (international) » (adresse
-  et **pays** demandés, prix du transport vu avec le GP). Aucun prix affiché, `shipping = 0`, pas de « livraison payée »
+  et **pays** demandés, prix du transport vu avec le GP ; comme nadirbeauty mais **sans frais** : « J'ai déjà
+  mon GP » (numéro obligatoire, vérifié) ou « Trouvez-moi un GP » (la boutique écrit au client puis enregistre
+  le GP et le prix convenu sur la fiche commande, `src/lib/gp.ts`, `gp-block.tsx`). Aucun prix affiché, `shipping = 0`, pas de « livraison payée »
   côté admin. `courierChoice()` reconnaît ces commandes d'après `Order.livraison`.
 
 `quoteDelivery()` est la seule source du prix de livraison.
@@ -205,6 +207,8 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
   recherche, mise en forme pendant la saisie). Le numéro est contrôlé pour son pays
   (`libphonenumber-js`, `src/lib/phone.ts`) dans le navigateur **et** sur le serveur, puis enregistré
   au format international (`+221771234567`) ; `formatPhone()` pour l'afficher. Drapeaux : `public/flags`.
+- Ventes, « Total payé » d'un client et VIP : **seulement les commandes payées** (date du paiement), jamais
+  une commande passée mais pas encore payée.
 - Facture PDF : mentions légales de la société (`BRAND.legal`, 4 lignes) fixées en bas de chaque page. Pas de ville seule
   (la boutique vend au Sénégal comme à l'étranger), et jamais le mot « Maison » (la cliente ne l'aime pas).
 - Montants : utilise `formatMoney()` (`src/lib/money.ts`), qui affiche par exemple « 12 500 FCFA ».

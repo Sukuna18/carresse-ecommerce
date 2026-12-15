@@ -38,6 +38,11 @@ export type Order = {
   ville: string;
   notes: string | null;
   livraison: string;
+  /** Envoi par GP : « own » (GP du client) ou « shop » (trouvé par la boutique), son numéro, son nom, le prix convenu. */
+  gpMode?: string | null;
+  gpPhone?: string | null;
+  gpName?: string | null;
+  gpAgreedPrice?: number | null;
   shippingWeight: number | string | null;
   shippingRate: number | null;
   shipping: number | string;

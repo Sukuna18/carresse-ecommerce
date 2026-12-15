@@ -11,7 +11,8 @@ import { applyOrderAction } from "@/lib/order-admin";
 import { absoluteUrl } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { getShopSettings } from "@/lib/shop-settings";
-import { deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
+import { courierChoice, deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
+import { gpFields } from "@/lib/gp";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
 import { paymentFeeFor } from "@/lib/payment-fees";
@@ -30,6 +31,10 @@ const schema = z.object({
   ville: text(120).optional().default(""),
   /** Pays de livraison (envoi par GP à l'étranger) ; Sénégal sinon. */
   country: text(80).optional().default(""),
+  /** Envoi par GP : numéro du GP du client, ou « shop » (la boutique lui en trouve un). */
+  gpMode: text(10).nullish(),
+  gpPhone: text(40).nullish(),
+  gpName: text(80).nullish(),
   notes: text(1000).nullish(),
   /** Option de livraison de la boutique (zone, ou mode au kilo), comme au checkout. */
   livraison: text(60).min(1),
@@ -78,6 +83,8 @@ export async function POST(req: NextRequest) {
     const quote = quoteDelivery(settings, body.livraison, shippingWeight);
     if (!quote) return NextResponse.json({ message: "Choisissez une option de livraison." }, { status: 400 });
     const shipping = deliveryChargedOnline(settings.deliveryMode) ? quote.fee : 0;
+    const gp = courierChoice(quote.livraison) === "gp" ? gpFields(body) : null;
+    if (gp && "error" in gp) return NextResponse.json({ message: gp.error }, { status: 400 });
     if (deliveryNeedsAddress(settings.deliveryMode, body.livraison) && (!body.adresse || !body.ville)) {
       return NextResponse.json({ message: "Indiquez l'adresse et la ville de livraison." }, { status: 400 });
     }
@@ -95,6 +102,7 @@ export async function POST(req: NextRequest) {
         country: body.country || "Sénégal",
         countryCode: !body.country || body.country === "Sénégal" ? "SN" : "",
         adresse: body.adresse || "Récupérée par le livreur du client",
+        ...(gp ?? {}),
         quartier: body.quartier || null,
         ville: body.ville || "—",
         notes: body.notes || null,

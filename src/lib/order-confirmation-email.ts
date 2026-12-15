@@ -4,6 +4,7 @@ import { emailConfigured, sendEmail } from "@/lib/email";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { SHIPPING_LABELS } from "@/lib/shipping";
 import { courierChoice, deliveryOffSiteNote } from "@/lib/delivery";
+import { gpSummary } from "@/lib/gp";
 import { orderLabel } from "@/lib/order-label";
 
 type ConfirmationOrder = {
@@ -13,6 +14,10 @@ type ConfirmationOrder = {
   email: string;
   paiement: string;
   livraison: string;
+  /** Envoi par GP : son GP ou celui que la boutique va trouver. */
+  gpMode?: string | null;
+  gpPhone?: string | null;
+  gpName?: string | null;
   total: unknown;
   /** Frais de livraison encaissés (0 : livraison réglée à part sur WhatsApp). */
   shipping?: unknown;
@@ -49,7 +54,12 @@ export async function sendOrderConfirmationEmail(order: ConfirmationOrder, track
         ? `Nous préparons votre commande. Vous réglerez ${money(Number(order.total))} au livreur, à la réception. Suivez chaque étape depuis votre page de suivi.`
         : "Nous préparons votre commande. Suivez chaque étape jusqu'à chez vous depuis votre page de suivi.";
     // Livraison non encaissée par le site (mode « sur WhatsApp ») : on le rappelle.
-    const deliveryNote = Number(order.shipping) > 0 ? "" : deliveryOffSiteNote(order.livraison);
+    const deliveryNote =
+      Number(order.shipping) > 0
+        ? ""
+        : courierChoice(order.livraison) === "gp"
+          ? `${gpSummary(order)}. ${deliveryOffSiteNote(order.livraison)}`.replace(/\.\. /, ". ")
+          : deliveryOffSiteNote(order.livraison);
 
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f5f5f3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">

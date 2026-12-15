@@ -1,5 +1,6 @@
 import { alertNewOrder } from "@/lib/admin-alerts";
 import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
+import { gpFields } from "@/lib/gp";
 import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
@@ -35,6 +36,10 @@ const orderSchema = z.object({
   notes: text(1000).nullish(),
   /** Option de livraison choisie (identifiant de zone, ou « express » / « fret »). */
   livraison: text(60).min(1),
+  /** Envoi par GP : « own » (numéro de son GP) ou « shop » (la boutique lui en trouve un). */
+  gpMode: text(10).nullish(),
+  gpPhone: text(40).nullish(),
+  gpName: text(80).nullish(),
   // Tout se paie en ligne : mobile money (Wave, Orange Money) ou carte bancaire (Stripe).
   paiement: z.enum(["wave", "orange_money", "card", "paypal", "cash"]),
   promoCodeId: z.coerce.number().int().positive().nullish(),
@@ -105,6 +110,8 @@ export async function POST(req: NextRequest) {
   if (courierChoice(quote.livraison) === "gp" && !body.country?.trim()) {
     return NextResponse.json({ message: "Indiquez le pays où le GP doit livrer." }, { status: 400 });
   }
+  const gp = courierChoice(quote.livraison) === "gp" ? gpFields(body) : null;
+  if (gp && "error" in gp) return NextResponse.json({ message: gp.error }, { status: 400 });
   const adresse = body.adresse || "Récupérée par le livreur du client";
   const ville = body.ville || "—";
   const shippingRate = settings.deliveryMode === "per_kg" ? quote.rate : null;
@@ -145,6 +152,7 @@ export async function POST(req: NextRequest) {
           country: body.country || "Sénégal",
           countryCode: body.countryCode || "SN",
           adresse,
+          ...(gp ?? {}),
           quartier: body.quartier || null,
           zone: body.zone || null,
           ville,

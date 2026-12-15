@@ -8,6 +8,7 @@ import { fr } from "date-fns/locale";
 import { SHIPPING_LABELS } from "@/lib/shipping";
 import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+import { formatPhone } from "@/lib/phone";
 import { orderLabel } from "@/lib/order-label";
 
 export type InvoicePdfOrder = {
@@ -27,6 +28,9 @@ export type InvoicePdfOrder = {
   livraison: string;
   paiement: string;
   number?: number | null;
+  /** Envoi par GP : son numéro et son nom, s'ils sont connus. */
+  gpPhone?: string | null;
+  gpName?: string | null;
   shippingWeight: unknown;
   shippingRate: number | null;
   deliveryPaid?: boolean;
@@ -172,6 +176,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       ...(courier === "own"
         ? [{ text: "Récupérée par le livreur du client" }]
         : [{ text: [order.adresse, order.quartier, order.zone].filter(Boolean).join(", ") }, { text: `${order.ville}, ${order.country}` }]),
+      ...(courier === "gp" && order.gpPhone ? [{ text: `GP : ${[order.gpName, formatPhone(order.gpPhone)].filter(Boolean).join(" · ")}` }] : []),
       { text: `Commande du ${format(order.createdAt, "d MMMM yyyy", { locale: fr })} · ${courier ? mode : `transport ${mode.toLowerCase()}`}` },
     ]);
 

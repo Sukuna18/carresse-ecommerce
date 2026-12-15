@@ -79,13 +79,15 @@ import { printOrderLabels } from "../print-labels";
 import { LABEL_NOT_READY, startLabelPrint, useLabelPdf } from "@/common/components/admin/label-print";
 import { usePdfViewer } from "@/common/components/admin/PdfViewer";
 import { DeliveryPanel, type AlertAction } from "./delivery-panel";
+import { GpBlock, type GpSave } from "./gp-block";
 import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import { LOT_STATUS_LABELS, type LotStatus } from "@/lib/import-lots";
 import { orderLabel } from "@/lib/order-label";
+import { formatPhone } from "@/lib/phone";
 
 type CustomerDraft = Pick<Order, "prenom" | "nom" | "telephone" | "email" | "adresse" | "quartier" | "ville" | "notes">;
 type Action = "paid" | "unpaid" | "shipped" | "delivered" | "undelivered" | "cancel" | "restore" | "archive" | "unarchive" | AlertAction;
-type PatchBody = { action?: Action; message?: string; customer?: CustomerDraft; delivery?: { paid: boolean; amount?: number | null } };
+type PatchBody = { action?: Action; message?: string; customer?: CustomerDraft; delivery?: { paid: boolean; amount?: number | null }; gp?: GpSave };
 
 const ACTION_DONE: Record<Action, string> = {
   paid: "Paiement marqué comme reçu",
@@ -164,6 +166,8 @@ export default function AdminCommandeDetail() {
         } else if (variables.delivery) {
           setDeliveryPanel(false);
           toastMessage(variables.delivery.paid ? "Livraison marquée payée" : "Livraison repassée en « non payée »", "success");
+        } else if (variables.gp) {
+          toastMessage("GP enregistré", "success");
         } else if (variables.action) {
           toastMessage(ACTION_DONE[variables.action], "success");
         }
@@ -257,8 +261,10 @@ export default function AdminCommandeDetail() {
       : courier === "gp"
         ? [
             `Bonjour ${order.prenom} 👋`,
-            `Votre commande ${orderLabel(order)} va partir par GP vers ${order.ville}, ${order.country}.`,
-            "Nous vous envoyons le nom et le numéro du GP ; le prix du transport se règle directement avec lui. Merci !",
+            order.gpPhone
+              ? `Votre commande ${orderLabel(order)} est prête : nous la remettons à votre GP (${[order.gpName, formatPhone(order.gpPhone)].filter(Boolean).join(", ")}) pour ${order.ville}, ${order.country}.`
+              : `Votre commande ${orderLabel(order)} va partir par GP vers ${order.ville}, ${order.country}.`,
+            "Le prix du GP se règle directement avec lui. Merci !",
           ]
       : courier === "shop"
         ? [
@@ -556,6 +562,8 @@ export default function AdminCommandeDetail() {
                       ? `Confiez le colis à un GP pour ${order.ville}, ${order.country}. Le prix du transport se règle directement entre le client et le GP : rien à encaisser ici.`
                       : "Envoyez un livreur au client. Le prix de la livraison se règle directement entre le client et le livreur : rien à encaisser ici."}
                 </p>
+                {courier === "gp" && !order.gpPhone ? null : (
+                <>
                 <a
                   href={`https://wa.me/${wa}?text=${encodeURIComponent(deliveryMessage)}`}
                   target="_blank"
@@ -574,6 +582,9 @@ export default function AdminCommandeDetail() {
                     {courier === "own" ? "Convenir du retrait par e-mail" : courier === "gp" ? "Organiser l'envoi par e-mail" : "Prévenir le client par e-mail"}
                   </a>
                 ) : null}
+                </>
+                )}
+                {courier === "gp" ? <GpBlock key={`${order.gpPhone ?? ""}-${order.gpAgreedPrice ?? ""}`} order={order} saving={saving} onSave={(gp) => patchOrder({ gp })} /> : null}
               </div>
             </Section>
             ) : (

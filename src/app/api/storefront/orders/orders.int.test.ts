@@ -90,6 +90,30 @@ describe("passer une commande", () => {
     expect(order.adresse).toBe("12 rue de Paris");
     expect(Number(order.shipping)).toBe(0);
     expect(Number(order.total)).toBe(5000);
+    // Sans choix : « Trouvez-moi un GP », aucun numéro de GP.
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: (order as unknown as { id: number }).id } })).toMatchObject({ gpMode: "shop", gpPhone: null });
+  });
+
+  it("GP : « J'ai déjà mon GP » demande son numéro (vérifié, au format international), sans frais", async () => {
+    await setShopSettings({ deliveryMode: "courier" });
+    const product = await createProduct({ price: 5000 });
+    const gpOrder = (extra: Record<string, unknown>) =>
+      POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "gp", adresse: "Rue 1", ville: "Paris", country: "France", ...extra })));
+    const missing = await gpOrder({ gpMode: "own", gpPhone: "", telephone: "+33 6 12 34 56 70" });
+    expect(missing.status).toBe(400);
+    expect((await readJson<{ message: string }>(missing)).message).toBe("Indiquez le numéro de votre GP.");
+    expect((await gpOrder({ gpMode: "own", gpPhone: "12", telephone: "+33 6 12 34 56 71" })).status).toBe(400);
+
+    const ok = await gpOrder({ gpMode: "own", gpPhone: "77 123 45 67", gpName: "Moussa GP Paris", telephone: "+33 6 12 34 56 72" });
+    expect(ok.status).toBe(201);
+    const { order } = await readJson<{ order: { id: number; total: string } }>(ok);
+    expect(Number(order.total)).toBe(5000);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ gpMode: "own", gpPhone: "+221771234567", gpName: "Moussa GP Paris" });
+
+    // « Trouvez-moi un GP » : un numéro envoyé quand même n'est pas gardé.
+    const shop = await gpOrder({ gpMode: "shop", gpPhone: "77 123 45 67", telephone: "+33 6 12 34 56 73" });
+    const placed = await readJson<{ order: { id: number } }>(shop);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: placed.order.id } })).toMatchObject({ gpMode: "shop", gpPhone: null });
   });
 
   it("au kilo sans le module import : ramené aux zones", async () => {

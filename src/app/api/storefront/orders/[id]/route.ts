@@ -57,6 +57,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         cityLongitude: null,
         paymentProofRef: null,
         alertMessage: null,
+        gpPhone: null,
+        gpName: null,
+        gpAgreedPrice: null,
       };
   return NextResponse.json({ order: { ...view, hasPaymentProof: !!paymentProofUrl, access: full ? "full" : "limited" } });
 }

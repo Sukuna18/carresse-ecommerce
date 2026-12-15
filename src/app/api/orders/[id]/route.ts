@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
+import { INVALID_GP_PHONE } from "@/lib/gp";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
@@ -32,6 +33,14 @@ const patchSchema = z.object({
   paymentStatus: z.enum(["pending", "paid"]).optional(),
   /** Livraison réglée sur WhatsApp : payée ou non, et le montant convenu (FCFA). */
   delivery: z.object({ paid: z.boolean(), amount: z.number().int().min(0).max(10_000_000).nullish() }).optional(),
+  /** Envoi par GP : le GP trouvé par la boutique (ou corrigé), et le prix convenu avec le client. */
+  gp: z
+    .object({
+      name: z.string().trim().max(80).nullish(),
+      phone: z.string().trim().min(1).max(40),
+      agreedPrice: z.number().int().min(0).max(10_000_000).nullish(),
+    })
+    .optional(),
 });
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -93,7 +102,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const orderId = parseInt(id);
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Action, paiement ou informations client requis" }, { status: 400 });
-  const { status, customer, paymentStatus, delivery, message } = parsed.data;
+  const { status, customer, paymentStatus, delivery, message, gp } = parsed.data;
+  const gpPhone = gp ? normalizePhoneNumber(gp.phone) : null;
+  if (gp && !gpPhone) return NextResponse.json({ message: INVALID_GP_PHONE }, { status: 400 });
   if (customer) {
     const telephone = normalizePhoneNumber(customer.telephone);
     if (!telephone) return NextResponse.json({ message: INVALID_PHONE }, { status: 400 });
@@ -115,7 +126,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     else if (existing.status === "DELIVERED") action = "undelivered";
     else rawStatus = status;
   }
-  if (!action && !rawStatus && !customer && !delivery && !status) {
+  if (!action && !rawStatus && !customer && !delivery && !status && !gp) {
     return NextResponse.json({ message: "Action, paiement ou informations client requis" }, { status: 400 });
   }
 
@@ -156,6 +167,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (customer) {
     await prisma.auditLog.create({ data: { action: "UPDATE", entite: "Order", entiteId: orderId, details: "Informations client modifiées" } });
+  }
+  if (gp && gpPhone) {
+    const gpName = gp.name || null;
+    const agreed = gp.agreedPrice ?? null;
+    await prisma.order.update({ where: { id: orderId }, data: { gpPhone, gpName, gpAgreedPrice: agreed } });
+    const price = agreed != null ? ` · prix convenu ${new Intl.NumberFormat("fr-FR").format(agreed)} FCFA` : "";
+    await prisma.auditLog.create({
+      data: { action: "UPDATE", entite: "Order", entiteId: orderId, details: `GP enregistré : ${[gpName, gpPhone].filter(Boolean).join(" · ")}${price}` },
+    });
   }
 
   const updated = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });

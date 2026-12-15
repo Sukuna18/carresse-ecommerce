@@ -24,6 +24,11 @@ export const COURIER_SHOP = { id: "livreur-boutique", name: "La boutique m'envoi
 /** International : la boutique confie le colis à un GP (voyageur qui transporte les colis). */
 export const COURIER_GP = { id: "gp", name: "Envoi par GP (international)", delay: "Hors Sénégal : prix du transport à voir directement avec le GP" };
 
+/** GP : « J'ai déjà mon GP » (le client donne son numéro) ou « Trouvez-moi un GP » (la boutique s'en charge). */
+export const GP_MODES = ["own", "shop"] as const;
+export type GpMode = (typeof GP_MODES)[number];
+export const GP_MODE_LABELS: Record<GpMode, string> = { own: "J'ai déjà mon GP", shop: "Trouvez-moi un GP" };
+
 /** Choix de livreur d'une commande (d'après le nom enregistré), null pour les autres modes. */
 export function courierChoice(livraison: string | null | undefined): "own" | "shop" | "gp" | null {
   if (livraison === COURIER_OWN.name || livraison === COURIER_OWN.id) return "own";

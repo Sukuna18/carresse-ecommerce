@@ -1,6 +1,7 @@
 "use client";
 import PhoneInput from "./PhoneInput";
 import { INVALID_PHONE, isValidPhone } from "@/lib/phone";
+import { INVALID_GP_PHONE } from "@/lib/gp";
 import CardPaymentSheet from "./CardPaymentSheet";
 import { CardBrands, StripeMark } from "./PaymentLogos";
 import { PayPalMark, goToPayPal, paypalEuros } from "./PayPalPayment";
@@ -23,7 +24,7 @@ import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import myAxios from "@/lib/axios/myAxios";
 import { formatWeight } from "@/lib/shipping";
-import { COURIER_GP, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
+import { COURIER_GP, GP_MODE_LABELS, GP_MODES, type GpMode, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
 import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
 import { useCurrency, usePrice } from "@/store/useCurrencyStore";
 import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
@@ -74,6 +75,8 @@ export default function CheckoutContent() {
     prenom: "", nom: "", email: "", telephone: "",
     adresse: "", quartier: "", ville: "Dakar", country: "Sénégal", notes: "",
     livraison: "", paiement: "",
+    // Envoi par GP : « J'ai déjà mon GP » (son numéro) ou « Trouvez-moi un GP ».
+    gpMode: "own" as GpMode, gpPhone: "", gpName: "",
   });
 
   useEffect(() => {
@@ -289,6 +292,10 @@ export default function CheckoutContent() {
       toastMessage("Indiquez le pays où le GP doit livrer", "error");
       return;
     }
+    if (target === "paiement" && viaGp && form.gpMode === "own" && !isValidPhone(form.gpPhone)) {
+      toastMessage(form.gpPhone ? INVALID_GP_PHONE : "Indiquez le numéro de votre GP", "error");
+      return;
+    }
     if (target === "livraison" || target === "paiement") {
       // Panier gardé avec le contact (« Paniers abandonnés ») + fiche client, même si la commande n'aboutit pas.
       saveCheckoutDraft(
@@ -328,6 +335,8 @@ export default function CheckoutContent() {
       ...form,
       // Son propre livreur : pas d'adresse de livraison (le serveur l'indique sur la commande).
       ...(needsAddress ? {} : { adresse: "", quartier: "" }),
+      // GP seulement pour l'envoi par GP ; « Trouvez-moi un GP » : pas de numéro.
+      ...(viaGp ? (form.gpMode === "own" ? {} : { gpPhone: "", gpName: "" }) : { gpMode: null, gpPhone: "", gpName: "" }),
       livraison,
       paiement,
       // Le serveur recalcule prix, remise et total depuis la base.
@@ -546,9 +555,42 @@ export default function CheckoutContent() {
                 <label className={labelCls}>{viaGp ? "Pays *" : "Pays"}</label>
                 <input className={inputCls} value={form.country} onChange={(e) => update("country", e.target.value)} placeholder={viaGp ? "France" : undefined} />
                 {viaGp ? (
-                  <p className="mt-2 text-[0.75rem] leading-relaxed text-stone-500">
-                    Après votre commande, nous vous écrivons sur WhatsApp et par e-mail pour organiser l&apos;envoi par GP. Le prix du transport se règle directement avec le GP.
-                  </p>
+                  <div className="mt-4 space-y-3 rounded-xl border border-shop-accent/30 bg-shop-accent-soft/30 p-4">
+                    <p className="text-[0.8rem] leading-relaxed text-shop-ink">
+                      Votre colis est remis à un GP (transporteur) qui vous l&apos;achemine. Le prix du GP se règle directement avec lui, il n&apos;est pas payé sur le site.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Votre GP">
+                      {GP_MODES.map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="radio"
+                          aria-checked={form.gpMode === key}
+                          onClick={() => setForm((f) => ({ ...f, gpMode: key }))}
+                          className={`min-h-11 rounded-xl border-2 px-2 text-[0.84rem] font-semibold transition-colors ${form.gpMode === key ? "border-shop-accent bg-white text-shop-accent" : "border-stone-300 bg-white/60 text-stone-600"}`}
+                        >
+                          {GP_MODE_LABELS[key]}
+                        </button>
+                      ))}
+                    </div>
+                    {form.gpMode === "shop" ? (
+                      <p className="rounded-xl bg-white px-3 py-2.5 text-[0.8rem] leading-relaxed text-shop-ink">
+                        📲 Après votre commande, nous vous écrivons sur WhatsApp et par e-mail pour vous trouver un GP et convenir avec vous de son prix.
+                      </p>
+                    ) : (
+                      <>
+                        <div>
+                          <label className={labelCls}>Numéro du GP *</label>
+                          <PhoneInput className={inputCls} value={form.gpPhone} onChange={(v) => update("gpPhone", v)} />
+                        </div>
+                        <div>
+                          <label className={labelCls}>Nom du GP (facultatif)</label>
+                          <input className={inputCls} value={form.gpName} onChange={(e) => update("gpName", e.target.value)} placeholder="Ex. Moussa GP Paris" />
+                        </div>
+                        <p className="text-[0.75rem] leading-relaxed text-stone-500">Nous appelons votre GP pour lui remettre le colis.</p>
+                      </>
+                    )}
+                  </div>
                 ) : null}
               </div>
               </>

@@ -243,6 +243,14 @@ model Order {
   cityLongitude  Decimal?     @db.Decimal(10, 6)
   notes          String?
   livraison      String
+  /// Envoi par GP (comme nadirbeauty) : "own" (le client a déjà son GP et donne son numéro) ou
+  /// "shop" (la boutique lui trouve un GP et convient du prix avec lui sur WhatsApp).
+  gpMode         String?
+  /// GP : son numéro (format international) et son nom, donnés par le client ou trouvés par la boutique.
+  gpPhone        String?
+  gpName         String?
+  /// Prix du GP convenu avec le client (pour mémoire : payé à part, hors total).
+  gpAgreedPrice  Int?
   paiement       String
   paymentRef     String?
   /// "pending" | "paid" — passé à "paid" par l'admin une fois l'argent reçu.

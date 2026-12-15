@@ -212,6 +212,19 @@ describe("nouvelle commande saisie par l'admin", () => {
     expect(saved.country).toBe("France");
     expect(Number(saved.shipping)).toBe(0);
     expect(Number(saved.total)).toBe(8000);
+    expect(saved.gpMode).toBe("shop");
+
+    // La boutique a trouvé un GP : enregistré avec le prix convenu (pour mémoire, hors total).
+    const bad = await PATCH(jsonRequest(`/api/orders/${created.id}`, { gp: { phone: "12" } }, "PATCH"), params({ id: String(created.id) }));
+    expect(bad.status).toBe(400);
+    const res2 = await PATCH(
+      jsonRequest(`/api/orders/${created.id}`, { gp: { name: "Moussa GP Paris", phone: "+33 6 12 34 56 78", agreedPrice: 15000 } }, "PATCH"),
+      params({ id: String(created.id) }),
+    );
+    expect(res2.status).toBe(200);
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: created.id } });
+    expect(after).toMatchObject({ gpPhone: "+33612345678", gpName: "Moussa GP Paris", gpAgreedPrice: 15000 });
+    expect(Number(after.total)).toBe(8000);
   });
 
   it("déjà payée : marquée payée et confirmée tout de suite (facture) ; options obligatoires vérifiées", async () => {

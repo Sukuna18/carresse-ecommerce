@@ -4,6 +4,7 @@ import { PayPalButton } from "./PayPalPayment";
 import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { courierChoice, deliveryOffSiteNote, deliveryPriceNote } from "@/lib/delivery";
+import { gpSummary } from "@/lib/gp";
 import { useOrderPrice } from "@/store/useCurrencyStore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -76,6 +77,10 @@ interface Order {
   ville: string;
   country: string;
   livraison: string;
+  /** Envoi par GP : son GP (« own ») ou un GP trouvé par la boutique (« shop »). */
+  gpMode?: string | null;
+  gpPhone?: string | null;
+  gpName?: string | null;
   shippingWeight: string | null;
   deliveryPaid?: boolean;
   paiement: string;
@@ -395,6 +400,11 @@ export default function OrderTrackingContent({
           <p className="mt-3 text-xs font-semibold text-shop-muted">
             Livraison : {SHIPPING_LABELS[order.livraison] ?? order.livraison}
           </p>
+          {courierChoice(order.livraison) === "gp" ? (
+            <p className="mt-2 rounded-xl bg-shop-accent-soft/40 px-3 py-2 text-xs leading-relaxed text-shop-ink">
+              {gpSummary(order)}
+            </p>
+          ) : null}
           {courierChoice(order.livraison) ? <p className="mt-1 text-xs text-shop-muted">{deliveryOffSiteNote(order.livraison)}</p> : null}
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-shop-line">
