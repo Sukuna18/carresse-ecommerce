@@ -37,18 +37,14 @@ export const BRAND = {
   about: "Caresse incarne une vision intime et sensorielle de la beauté, où chaque création est une invitation à prendre soin de soi, à révéler sa féminité et à savourer l’élégance dans ses moindres détails.",
 
   /**
-   * Mentions légales imprimées en pied de facture, dans cet ordre. La ville n'est plus affichée
-   * seule : la boutique livre au Sénégal comme à l'étranger.
+   * Mentions légales en pied de facture : une ligne du tableau = une ligne centrée. La ville n'est
+   * plus affichée seule : la boutique livre au Sénégal comme à l'étranger.
    */
   legal: [
-    { label: "Marque", value: "CARESSE" },
-    { label: "Raison sociale", value: "AURA CARESSE SARLAU" },
-    { label: "Siège social", value: "77, rue Mohamed Smiha, 8ème étage, Casablanca, Maroc" },
-    { label: "RC Casablanca", value: "756861" },
-    { label: "ICE", value: "004041057000068" },
-    { label: "Identifiant fiscal", value: "74517345" },
-    { label: "Taxe professionnelle", value: "32111807" },
-    { label: "Capital social", value: "100 000 MAD" },
+    "AURA CARESSE SARLAU — Capital social : 100 000 MAD",
+    "77, rue Mohamed Smiha, 8e étage, Casablanca, Maroc",
+    "RC : 756861 | IF : 74517345",
+    "ICE : 004041057000068 | TP : 32111807",
   ],
   locale: "fr_SN",
   /** Indicatif utilisé pour les numéros à 9 chiffres (WhatsApp). */

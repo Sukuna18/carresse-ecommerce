@@ -101,7 +101,7 @@ export function latin1(value: unknown) {
 /** Facture A4 d'une commande payée. */
 export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Facture ${orderLabel(order)} — ${SHOP_NAME}` } });
+    const doc = new PDFDocument({ size: "A4", margin: 48, bufferPages: true, info: { Title: `Facture ${orderLabel(order)} — ${SHOP_NAME}` } });
     // Polices intégrées (Latin-1) : tout le texte passe par latin1(), sinon un emoji dans un nom
     // (« Aya 🌸 ») s'imprimait en caractères illisibles.
     const write = doc.text.bind(doc) as (...args: unknown[]) => typeof doc;
@@ -238,27 +238,26 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     y += 42;
     totalLine("Moyen de paiement", PAYMENT_NAMES[order.paiement] ?? order.paiement);
 
-    // Pied de page : remerciement puis mentions légales (BRAND.legal).
-    const footerHeight = 60 + BRAND.legal.length * 11;
-    if (y + 24 + footerHeight > doc.page.height - doc.page.margins.bottom) {
+    // Remerciement sous les totaux, puis mentions légales fixées en bas de page (BRAND.legal),
+    // une ligne centrée chacune, sur toute la largeur, sous un filet.
+    const legalTop = doc.page.height - doc.page.margins.bottom - BRAND.legal.length * 15 - 14;
+    if (y + 24 + 40 > legalTop) {
       doc.addPage();
       y = doc.page.margins.top - 24;
     }
     y += 24;
     doc.moveTo(left, y).lineTo(right, y).lineWidth(0.8).strokeColor(LINE).stroke();
     doc.fillColor(ACCENT).font("Helvetica-Bold").fontSize(12).text("Merci pour votre confiance", left, y + 14, { width, align: "center" });
-    // Chaque mention centrée à la main : « Libellé : » en gras puis la valeur (deux polices par ligne).
-    let legalY = doc.y + 10;
-    doc.fontSize(8);
-    for (const { label, value } of BRAND.legal) {
-      const head = latin1(`${label} : `);
-      const body = latin1(value);
-      const headW = doc.font("Helvetica-Bold").widthOfString(head);
-      const bodyW = doc.font("Helvetica").widthOfString(body);
-      const x = left + (width - headW - bodyW) / 2;
-      doc.fillColor(MUTED).font("Helvetica-Bold").text(head, x, legalY, { lineBreak: false });
-      doc.fillColor(SOFT).font("Helvetica").text(body, x + headW, legalY, { lineBreak: false });
-      legalY += 11;
+
+    // Mentions légales en bas de chaque page.
+    const range = doc.bufferedPageRange();
+    for (let page = range.start; page < range.start + range.count; page++) {
+      doc.switchToPage(page);
+      doc.moveTo(left, legalTop).lineTo(right, legalTop).lineWidth(0.6).strokeColor(LINE).stroke();
+      doc.fillColor(MUTED).font("Helvetica").fontSize(10);
+      BRAND.legal.forEach((line, i) => {
+        doc.text(line, left, legalTop + 12 + i * 15, { width, align: "center", lineBreak: false });
+      });
     }
 
     doc.end();

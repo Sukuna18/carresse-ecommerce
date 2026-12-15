@@ -42,7 +42,7 @@ describe("facture PDF", () => {
     const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf) }).promise;
     const content = await (await doc.getPage(1)).getTextContent();
     const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ").replace(/\s+/g, " ");
-    for (const part of ["AURA CARESSE SARLAU", "77, rue Mohamed Smiha, 8ème étage, Casablanca, Maroc", "756861", "004041057000068", "74517345", "32111807", "100 000 MAD"]) {
+    for (const part of ["AURA CARESSE SARLAU - Capital social : 100 000 MAD", "77, rue Mohamed Smiha, 8e étage, Casablanca, Maroc", "RC : 756861 | IF : 74517345", "ICE : 004041057000068 | TP : 32111807"]) {
       expect(text).toContain(part);
     }
     expect(text).toContain("À régler au GP");

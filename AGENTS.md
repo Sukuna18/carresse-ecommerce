@@ -205,7 +205,7 @@ Trois modes, réglés dans Admin → Réglages (`ShopSettings.deliveryMode`) :
   recherche, mise en forme pendant la saisie). Le numéro est contrôlé pour son pays
   (`libphonenumber-js`, `src/lib/phone.ts`) dans le navigateur **et** sur le serveur, puis enregistré
   au format international (`+221771234567`) ; `formatPhone()` pour l'afficher. Drapeaux : `public/flags`.
-- Facture PDF : pied de page = mentions légales de la société (`BRAND.legal`). Pas de ville seule
+- Facture PDF : mentions légales de la société (`BRAND.legal`, 4 lignes) fixées en bas de chaque page. Pas de ville seule
   (la boutique vend au Sénégal comme à l'étranger), et jamais le mot « Maison » (la cliente ne l'aime pas).
 - Montants : utilise `formatMoney()` (`src/lib/money.ts`), qui affiche par exemple « 12 500 FCFA ».
 - Commandes : on montre le **numéro lisible** « #27 » (`orderLabel()`, `src/lib/order-label.ts`)
