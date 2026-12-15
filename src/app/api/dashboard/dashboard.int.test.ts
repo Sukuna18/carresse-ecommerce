@@ -41,6 +41,24 @@ describe("ventes et clients : seul l'argent reçu compte", () => {
     expect(list.results[0].segments).toContain("vip");
   });
 
+  it("VIP seulement à partir de 150 000 FCFA payés, quel que soit le nombre de commandes", async () => {
+    await setShopSettings();
+    const phone = "+221 77 123 45 69";
+    for (let i = 0; i < 3; i++) {
+      const id = await place(20_000 + i, phone);
+      await prisma.order.update({ where: { id }, data: { paymentStatus: "paid", paidAt: new Date() } });
+    }
+    await loginAsAdmin();
+    let list = await readJson<Clients>(await clients(request("/api/clients")));
+    let row = list.results.find((r) => r.telephone === "+221771234569")!;
+    expect(row.segments).not.toContain("vip"); // 3 commandes payées, mais moins de 150 000 FCFA
+    const id = await place(100_000, phone);
+    await prisma.order.update({ where: { id }, data: { paymentStatus: "paid", paidAt: new Date() } });
+    list = await readJson<Clients>(await clients(request("/api/clients")));
+    row = list.results.find((r) => r.telephone === "+221771234569")!;
+    expect(row.segments).toContain("vip");
+  });
+
   it("payée puis annulée : retirée des ventes", async () => {
     await setShopSettings();
     const id = await place(50_000, "+221 77 123 45 68");

@@ -38,8 +38,7 @@ export const CLIENT_SEGMENTS = ["vip", "new", "lapsed", "prospect", "abandoned"]
 export type ClientSegment = (typeof CLIENT_SEGMENTS)[number];
 
 const DAY = 24 * 3600 * 1000;
-/** VIP : au moins 3 commandes payées, ou 150 000 FCFA payés (non payées et annulées exclues). */
-const VIP_ORDERS = 3;
+/** VIP : au moins 150 000 FCFA payés (commandes non payées et annulées exclues). */
 const VIP_SPENT = 150_000;
 
 /**
@@ -172,7 +171,7 @@ export async function loadClientRows(now = new Date()) {
     const firstOrderAt = row.orders.at(-1)?.createdAt ?? null;
 
     const segments: ClientSegment[] = [];
-    if (paid.length >= VIP_ORDERS || totalSpent >= VIP_SPENT) segments.push("vip");
+    if (totalSpent >= VIP_SPENT) segments.push("vip");
     if (counted.length === 1 && firstOrderAt && now.getTime() - firstOrderAt.getTime() < 30 * DAY) segments.push("new");
     if (lastOrderAt && now.getTime() - lastOrderAt.getTime() > 90 * DAY) segments.push("lapsed");
     if (row.orders.length === 0) segments.push("prospect");

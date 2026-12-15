@@ -60,7 +60,7 @@ type Client = {
 };
 
 const SEGMENTS: { value: Segment; label: string; hint: string }[] = [
-  { value: "vip", label: "⭐ VIP", hint: "3 commandes payées ou plus, ou 150 000 FCFA payés" },
+  { value: "vip", label: "⭐ VIP", hint: "150 000 FCFA payés ou plus" },
   { value: "new", label: "🌱 Nouveaux", hint: "1re commande il y a moins de 30 jours" },
   { value: "lapsed", label: "⏰ À relancer", hint: "Aucune commande depuis plus de 90 jours" },
   { value: "abandoned", label: "🛒 Panier abandonné", hint: "Un panier laissé au paiement, à relancer depuis « Paniers abandonnés »" },
