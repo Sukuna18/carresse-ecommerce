@@ -58,7 +58,7 @@ type Client = {
 };
 
 const SEGMENTS: { value: Segment; label: string; hint: string }[] = [
-  { value: "vip", label: "⭐ VIP", hint: "3 commandes ou plus, ou 150 000 FCFA dépensés" },
+  { value: "vip", label: "⭐ VIP", hint: "3 commandes payées ou plus, ou 150 000 FCFA payés" },
   { value: "new", label: "🌱 Nouveaux", hint: "1re commande il y a moins de 30 jours" },
   { value: "lapsed", label: "⏰ À relancer", hint: "Aucune commande depuis plus de 90 jours" },
   { value: "abandoned", label: "🛒 Panier abandonné", hint: "Un panier laissé au paiement, à relancer depuis « Paniers abandonnés »" },
@@ -265,7 +265,7 @@ export default function AdminClients() {
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl border border-[#ECE7E3] bg-white p-3">
-                <p className="text-[0.76rem] font-bold text-[#78716C]">Total dépensé</p>
+                <p className="text-[0.76rem] font-bold text-[#78716C]">Total payé</p>
                 <p className="mt-1 text-[1.2rem] font-bold">{money(open.totalSpent)}</p>
               </div>
               <div className="rounded-2xl border border-[#ECE7E3] bg-white p-3">

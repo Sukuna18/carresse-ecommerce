@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { verifyAuth } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -9,7 +10,15 @@ export async function GET(req: NextRequest) {
   const since = new Date();
   since.setDate(since.getDate() - 30);
 
-  const [orders, productsCount, collectionsCount, reviewsCount, pendingOrders, confirmedOrders, recentOrders, outOfStock, pendingReviews, pendingSum] = await Promise.all([
+  // Ventes = argent reçu : commandes payées (non annulées), comptées le jour du paiement.
+  // Une commande passée mais pas encore payée n'entre ni dans les ventes ni dans le graphique.
+  const paidWhere: Prisma.OrderWhereInput = {
+    paymentStatus: "paid",
+    status: { not: "CANCELLED" },
+    OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }],
+  };
+  const [paidOrders, orders, productsCount, collectionsCount, reviewsCount, pendingOrders, confirmedOrders, recentOrders, outOfStock, pendingReviews, pendingSum] = await Promise.all([
+    prisma.order.findMany({ where: paidWhere, select: { total: true, paidAt: true, createdAt: true } }),
     prisma.order.findMany({
       where: { createdAt: { gte: since } },
       select: { total: true, status: true, paiement: true, createdAt: true },
@@ -31,12 +40,11 @@ export async function GET(req: NextRequest) {
 
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
-  const weekOrders = orders.filter((o) => o.status !== "CANCELLED" && o.createdAt >= weekAgo);
+  const paidOn = (o: { paidAt: Date | null; createdAt: Date }) => o.paidAt ?? o.createdAt;
+  const weekOrders = paidOrders.filter((o) => paidOn(o) >= weekAgo);
   const pendingTotal = Number(pendingSum._sum.total ?? 0);
 
-  const totalRevenue = orders
-    .filter((o) => o.status !== "CANCELLED")
-    .reduce((sum, o) => sum + Number(o.total), 0);
+  const totalRevenue = paidOrders.reduce((sum, o) => sum + Number(o.total), 0);
 
   // CA par jour (30 derniers jours)
   const dayMap = new Map<string, { revenue: number; orders: number }>();
@@ -46,9 +54,8 @@ export async function GET(req: NextRequest) {
     const key = d.toISOString().slice(0, 10);
     dayMap.set(key, { revenue: 0, orders: 0 });
   }
-  for (const o of orders) {
-    if (o.status === "CANCELLED") continue;
-    const key = o.createdAt.toISOString().slice(0, 10);
+  for (const o of paidOrders) {
+    const key = paidOn(o).toISOString().slice(0, 10);
     const entry = dayMap.get(key);
     if (entry) {
       entry.revenue += Number(o.total);
@@ -73,9 +80,9 @@ export async function GET(req: NextRequest) {
   for (const o of orders) payMap[o.paiement] = (payMap[o.paiement] ?? 0) + 1;
   const paymentData = Object.entries(payMap).map(([name, value]) => ({ name, value }));
 
-  // Top produits (par quantité vendue sur 30 jours)
+  // Top produits (commandes payées sur 30 jours)
   const orderItems = await prisma.orderItem.findMany({
-    where: { order: { createdAt: { gte: since }, status: { not: "CANCELLED" } } },
+    where: { order: paidWhere },
     select: { productName: true, quantity: true, price: true },
   });
   const prodMap = new Map<string, { qty: number; revenue: number }>();
