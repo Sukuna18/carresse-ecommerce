@@ -55,7 +55,11 @@ ${Number(order.paymentFee) > 0 ? `<tr><td style="padding-bottom:6px;font-size:13
 <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#57534e;">Livraison à : ${escapeHtml([order.adresse, order.quartier, order.ville].filter(Boolean).join(", "))}</p>
 <p style="margin:14px 0 0;font-size:13px;line-height:1.6;color:#57534e;">Une question ? Répondez à cet e-mail${escapeHtml(contact)}.</p>
 </td></tr>
-<tr><td style="padding:18px 28px;background:#fafaf9;text-align:center;font-size:13px;font-weight:700;color:${BRAND.colors.accent};">Merci pour votre confiance</td></tr>
+<tr><td style="padding:20px 28px;background:#fafaf9;text-align:center;">
+<p style="margin:0;font-size:15px;font-style:italic;color:${BRAND.colors.accent};">Merci de faire partie de notre univers.</p>
+<p style="margin:6px 0 0;font-size:13px;color:${BRAND.colors.accent};">Avec toute notre attention,</p>
+<p style="margin:4px 0 0;font-size:16px;font-weight:700;color:${BRAND.colors.gold};">${escapeHtml(BRAND.name)}</p>
+</td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [

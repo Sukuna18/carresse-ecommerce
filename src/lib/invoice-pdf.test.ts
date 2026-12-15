@@ -45,6 +45,8 @@ describe("facture PDF", () => {
     for (const part of ["AURA CARESSE SARLAU - Capital social : 100 000 MAD", "77, rue Mohamed Smiha, 8e étage, Casablanca, Maroc", "RC : 756861 | IF : 74517345", "ICE : 004041057000068 | TP : 32111807"]) {
       expect(text).toContain(part);
     }
+    expect(text).toContain("Merci de faire partie de notre univers.");
+    expect(text).toContain("Avec toute notre attention,");
     expect(text).toContain("À régler au GP");
     expect(text).not.toContain("Dakar, Sénégal");
   });

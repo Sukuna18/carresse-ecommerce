@@ -241,13 +241,15 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     // Remerciement sous les totaux, puis mentions légales fixées en bas de page (BRAND.legal),
     // une ligne centrée chacune, sur toute la largeur, sous un filet.
     const legalTop = doc.page.height - doc.page.margins.bottom - BRAND.legal.length * 15 - 14;
-    if (y + 24 + 40 > legalTop) {
+    if (y + 24 + 80 > legalTop) {
       doc.addPage();
       y = doc.page.margins.top - 24;
     }
     y += 24;
     doc.moveTo(left, y).lineTo(right, y).lineWidth(0.8).strokeColor(LINE).stroke();
-    doc.fillColor(ACCENT).font("Helvetica-Bold").fontSize(12).text("Merci pour votre confiance", left, y + 14, { width, align: "center" });
+    doc.fillColor(ACCENT).font("Helvetica-Oblique").fontSize(12).text("Merci de faire partie de notre univers.", left, y + 16, { width, align: "center" });
+    doc.font("Helvetica").fontSize(10).text("Avec toute notre attention,", left, doc.y + 4, { width, align: "center" });
+    doc.fillColor(BRAND.colors.gold).font("Helvetica-Bold").fontSize(13).text(BRAND.name, left, doc.y + 4, { width, align: "center" });
 
     // Mentions légales en bas de chaque page.
     const range = doc.bufferedPageRange();
