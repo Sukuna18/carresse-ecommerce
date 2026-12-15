@@ -158,7 +158,7 @@ export function buildReceipt(order: Order, money: (v: number | string) => string
     "",
     `Sous-total : ${money(order.subtotal)}`,
     discount > 0 ? `Remise : -${money(discount)}` : null,
-    shipping > 0 ? `Transport : ${money(shipping)}` : courierChoice(order.livraison) ? `Livraison : ${deliveryPriceNote(order.livraison).toLowerCase()}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
+    shipping > 0 ? `Transport : ${money(shipping)}` : courierChoice(order.livraison) ? `Livraison : ${deliveryPriceNote(order.livraison).replace(/^./, (c) => c.toLowerCase())}` : order.deliveryPaid ? `Livraison : payée${order.deliveryAmount ? ` (${money(order.deliveryAmount)})` : ""}` : "Livraison : à régler sur WhatsApp",
     fee > 0 ? `Frais ${PAYMENT_LABELS[order.paiement] ?? "de paiement"} : ${money(fee)}` : null,
     `Total : ${money(order.total)}`,
     "",

@@ -418,7 +418,7 @@ export default function OrderTrackingContent({
         className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-shop-line bg-white px-6 text-[1rem] font-semibold text-shop-ink transition hover:border-shop-ink"
       >
         <MessageCircle size={18} className="text-shop-accent" />
-        Contacter la Maison {brand}
+        Contacter {brand}
       </a>
     </div>
   );

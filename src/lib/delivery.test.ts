@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURIER_OWN, COURIER_SHOP, DEFAULT_ZONES, courierChoice, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote, normalizeZones, quoteDelivery, type DeliverySettings } from "./delivery";
+import { COURIER_GP, COURIER_OWN, COURIER_SHOP, DEFAULT_ZONES, courierChoice, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote, normalizeZones, quoteDelivery, type DeliverySettings } from "./delivery";
 
 const base: DeliverySettings = {
   expressPerKg: 10000,
@@ -42,10 +42,10 @@ describe("livraison", () => {
     ]);
   });
 
-  it("avec un livreur (Caresse) : deux choix sans prix, rien d'encaissé, pas d'adresse pour son propre livreur", () => {
+  it("avec un livreur (Caresse) : trois choix sans prix, rien d'encaissé, pas d'adresse pour son propre livreur", () => {
     const settings: DeliverySettings = { ...base, deliveryMode: "courier" };
     const options = deliveryOptions(settings);
-    expect(options.map((o) => o.id)).toEqual([COURIER_SHOP.id, COURIER_OWN.id]);
+    expect(options.map((o) => o.id)).toEqual([COURIER_SHOP.id, COURIER_OWN.id, COURIER_GP.id]);
     expect(options.every((o) => o.price === null)).toBe(true);
     expect(deliveryChargedOnline("courier")).toBe(false);
     expect(quoteDelivery(settings, COURIER_OWN.id, 1)).toEqual({ livraison: COURIER_OWN.name, fee: 0, rate: null });
@@ -54,8 +54,13 @@ describe("livraison", () => {
     expect(deliveryNeedsAddress("zones", "dakar")).toBe(true);
     expect(courierChoice(COURIER_OWN.name)).toBe("own");
     expect(courierChoice(COURIER_SHOP.name)).toBe("shop");
+    expect(courierChoice(COURIER_GP.name)).toBe("gp");
     expect(courierChoice("Dakar")).toBeNull();
     expect(deliveryPriceNote(COURIER_SHOP.name)).toBe("À régler au livreur");
+    // GP (international) : adresse à l'étranger demandée, transport réglé avec le GP.
+    expect(deliveryNeedsAddress("courier", COURIER_GP.id)).toBe(true);
+    expect(quoteDelivery(settings, COURIER_GP.id, 1)).toEqual({ livraison: COURIER_GP.name, fee: 0, rate: null });
+    expect(deliveryPriceNote(COURIER_GP.name)).toBe("À régler au GP");
     expect(deliveryPriceNote("Dakar")).toBe("Sur WhatsApp");
   });
 });

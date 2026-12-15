@@ -74,6 +74,24 @@ describe("passer une commande", () => {
     expect(Number(placed.order.shipping)).toBe(0);
   });
 
+  it("envoi par GP (international) : adresse et pays demandés, transport jamais encaissé", async () => {
+    await setShopSettings({ deliveryMode: "courier" });
+    const product = await createProduct({ price: 5000 });
+    const noCountry = await POST(jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "gp", country: "", telephone: "+33 6 12 34 56 78" })));
+    expect(noCountry.status).toBe(400);
+    expect((await readJson<{ message: string }>(noCountry)).message).toMatch(/pays/);
+    const res = await POST(
+      jsonRequest("/api/storefront/orders", orderBody([{ productId: product.id }], { livraison: "gp", adresse: "12 rue de Paris", ville: "Lyon", country: "France", telephone: "+33 6 12 34 56 79" })),
+    );
+    expect(res.status).toBe(201);
+    const { order } = await readJson<Created & { order: { livraison: string; country: string; adresse: string } }>(res);
+    expect(order.livraison).toBe("Envoi par GP (international)");
+    expect(order.country).toBe("France");
+    expect(order.adresse).toBe("12 rue de Paris");
+    expect(Number(order.shipping)).toBe(0);
+    expect(Number(order.total)).toBe(5000);
+  });
+
   it("au kilo sans le module import : ramené aux zones", async () => {
     await setShopSettings({ deliveryMode: "per_kg" });
     const product = await createProduct({ price: 5000, weight: 2 });

@@ -23,7 +23,7 @@ import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import myAxios from "@/lib/axios/myAxios";
 import { formatWeight } from "@/lib/shipping";
-import { deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
+import { COURIER_GP, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
 import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
 import { useCurrency, usePrice } from "@/store/useCurrencyStore";
 import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
@@ -201,6 +201,8 @@ export default function CheckoutContent() {
   // Mode « courier » : le client envoie son livreur, ou la boutique lui en envoie un (prix vu avec le livreur).
   const courier = deliveryMode === "courier";
   const needsAddress = deliveryNeedsAddress(deliveryMode, livraison);
+  // Envoi par GP : pour l'étranger, le pays de livraison est demandé.
+  const viaGp = courier && livraison === COURIER_GP.id;
   const discount = promoData?.discount ?? 0;
   // Ce que contient la commande : si rien n'a changé, une commande PayPal déjà créée est reprise.
   const cartSignature = JSON.stringify([items.map((it) => [it.productId, it.quantity, it.selectedOptions]), livraison, promoData?.id ?? null, form]);
@@ -281,6 +283,10 @@ export default function CheckoutContent() {
     }
     if (target === "paiement" && needsAddress && (!form.adresse.trim() || !form.ville.trim())) {
       toastMessage("Adresse et ville requises", "error");
+      return;
+    }
+    if (target === "paiement" && viaGp && !form.country.trim()) {
+      toastMessage("Indiquez le pays où le GP doit livrer", "error");
       return;
     }
     if (target === "livraison" || target === "paiement") {
@@ -430,7 +436,14 @@ export default function CheckoutContent() {
             key={o.id}
             className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:border-shop-accent ${livraison === o.id ? "border-shop-accent bg-shop-accent-soft/40" : "border-stone-300"}`}
           >
-            <input type="radio" name="livraison" value={o.id} checked={livraison === o.id} onChange={(e) => update("livraison", e.target.value)} className="accent-shop-accent" />
+            <input type="radio" name="livraison" value={o.id} checked={livraison === o.id} onChange={(e) => {
+                update("livraison", e.target.value);
+                // GP = international : on ne laisse pas « Sénégal » pré-rempli.
+                if (e.target.value === COURIER_GP.id) {
+                  if (form.country.trim() === "Sénégal") update("country", "");
+                  if (form.ville.trim() === "Dakar") update("ville", "");
+                }
+              }} className="accent-shop-accent" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-shop-ink">{o.name}</p>
               {o.delay ? <p className="text-[0.72rem] text-stone-500">{o.delay}</p> : null}
@@ -451,7 +464,7 @@ export default function CheckoutContent() {
     ) : courier ? (
       <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-stone-500">
         <span aria-hidden>🛵</span>
-        Le site n&apos;encaisse que vos articles. La livraison ne passe pas par la boutique : son prix se convient directement avec le livreur.
+        Le site n&apos;encaisse que vos articles. La livraison ne passe pas par la boutique : son prix se convient directement avec le livreur (ou le GP pour l&apos;étranger).
       </p>
     ) : deliveryMode === "per_kg" && quote ? (
       <p className="mt-2 text-[0.72rem] text-stone-500">Poids du colis : {formatWeight(quote.weight)}. Frais calculés au poids, payés avec la commande.</p>
@@ -526,12 +539,17 @@ export default function CheckoutContent() {
                 </div>
                 <div>
                   <label className={labelCls}>Ville *</label>
-                  <input className={inputCls} value={form.ville} onChange={(e) => update("ville", e.target.value)} placeholder="Dakar" />
+                  <input className={inputCls} value={form.ville} onChange={(e) => update("ville", e.target.value)} placeholder={viaGp ? "Paris" : "Dakar"} />
                 </div>
               </div>
               <div>
-                <label className={labelCls}>Pays</label>
-                <input className={inputCls} value={form.country} onChange={(e) => update("country", e.target.value)} />
+                <label className={labelCls}>{viaGp ? "Pays *" : "Pays"}</label>
+                <input className={inputCls} value={form.country} onChange={(e) => update("country", e.target.value)} placeholder={viaGp ? "France" : undefined} />
+                {viaGp ? (
+                  <p className="mt-2 text-[0.75rem] leading-relaxed text-stone-500">
+                    Après votre commande, nous vous écrivons sur WhatsApp et par e-mail pour organiser l&apos;envoi par GP. Le prix du transport se règle directement avec le GP.
+                  </p>
+                ) : null}
               </div>
               </>
               ) : (

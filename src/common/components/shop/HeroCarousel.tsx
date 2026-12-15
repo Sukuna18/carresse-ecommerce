@@ -23,7 +23,7 @@ export interface HeroSlide {
 const FALLBACK_SLIDES: HeroSlide[] = [
   {
     id: 0,
-    badge: "Maison de beauté",
+    badge: "Beauté & soin",
     eyebrow: BRAND.name,
     title: `${BRAND.tagline}.`,
     copy: "Des soins capillaires tout en douceur, pour sublimer vos cheveux. Commandez en quelques clics, suivez votre colis.",

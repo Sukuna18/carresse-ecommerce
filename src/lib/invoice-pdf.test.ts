@@ -30,6 +30,25 @@ describe("facture PDF", () => {
     expect(text).not.toMatch(/Ø|Ý@/);
   });
 
+  it("pied de page : mentions légales de la société, plus de ville seule (« Dakar, Sénégal »)", async () => {
+    const { renderInvoicePdf } = await import("./invoice-pdf");
+    const pdf = await renderInvoicePdf({
+      id: 3, number: 9, reference: "CMD-LEGAL", createdAt: new Date(), paidAt: new Date(),
+      prenom: "Awa", nom: "Diop", email: "a@b.c", telephone: "+33612345678", adresse: "12 rue de Paris", quartier: null, zone: null,
+      ville: "Lyon", country: "France", livraison: "Envoi par GP (international)", paiement: "cash", shippingWeight: 0, shippingRate: null,
+      subtotal: 25000, discount: 0, total: 25000, items: [{ productName: "Huile", quantity: 1, price: 25000, selectedOptions: null }],
+    });
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf) }).promise;
+    const content = await (await doc.getPage(1)).getTextContent();
+    const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ").replace(/\s+/g, " ");
+    for (const part of ["AURA CARESSE SARLAU", "77, rue Mohamed Smiha, 8ème étage, Casablanca, Maroc", "756861", "004041057000068", "74517345", "32111807", "100 000 MAD"]) {
+      expect(text).toContain(part);
+    }
+    expect(text).toContain("À régler au GP");
+    expect(text).not.toContain("Dakar, Sénégal");
+  });
+
   it("porte le logo officiel de la marque (images de l'emblème et du nom)", async () => {
     const { renderInvoicePdf } = await import("./invoice-pdf");
     const pdf = await renderInvoicePdf({

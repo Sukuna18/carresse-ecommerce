@@ -13,7 +13,7 @@ import { orderToken, trackingPath } from "@/lib/invoice-link";
 import { sendOrderConfirmationEmail } from "@/lib/order-confirmation-email";
 import { makeOrderReference, OrderError, priceOrderItems } from "@/lib/order-pricing";
 import { evaluatePromo } from "@/lib/storefront/promo";
-import { deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
+import { courierChoice, deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
 import { enabledMethods } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
 import { paymentFeeFor } from "@/lib/payment-fees";
@@ -101,6 +101,9 @@ export async function POST(req: NextRequest) {
   const needsAddress = deliveryNeedsAddress(settings.deliveryMode, body.livraison);
   if (needsAddress && (!body.adresse || !body.ville)) {
     return NextResponse.json({ message: "Indiquez votre adresse et votre ville de livraison." }, { status: 400 });
+  }
+  if (courierChoice(quote.livraison) === "gp" && !body.country?.trim()) {
+    return NextResponse.json({ message: "Indiquez le pays où le GP doit livrer." }, { status: 400 });
   }
   const adresse = body.adresse || "Récupérée par le livreur du client";
   const ville = body.ville || "—";

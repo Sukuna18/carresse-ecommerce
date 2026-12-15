@@ -8,7 +8,8 @@
  *                 Nécessite le module importLogistics (src/config/brand.ts).
  *  - "courier"  : propre à Caresse. La boutique ne gère plus le prix de la livraison : le client
  *                 envoie son livreur récupérer la commande, ou la boutique lui en envoie un et le
- *                 prix se convient directement avec ce livreur. Aucun prix affiché, rien d'encaissé.
+ *                 prix se convient directement avec ce livreur ; à l'international, envoi par GP
+ *                 (prix vu avec le GP). Aucun prix affiché, rien d'encaissé.
  *
  * Calcul pur, partagé par le serveur (source de vérité) et l'affichage.
  */
@@ -20,11 +21,14 @@ export const DELIVERY_MODES: DeliveryMode[] = ["zones", "whatsapp", "per_kg", "c
 /** Mode « courier » : les deux choix proposés au client (noms enregistrés sur la commande). */
 export const COURIER_OWN = { id: "mon-livreur", name: "J'envoie mon livreur", delay: "Votre livreur récupère la commande auprès de la boutique" };
 export const COURIER_SHOP = { id: "livreur-boutique", name: "La boutique m'envoie un livreur", delay: "Prix de la livraison à voir directement avec le livreur" };
+/** International : la boutique confie le colis à un GP (voyageur qui transporte les colis). */
+export const COURIER_GP = { id: "gp", name: "Envoi par GP (international)", delay: "Hors Sénégal : prix du transport à voir directement avec le GP" };
 
 /** Choix de livreur d'une commande (d'après le nom enregistré), null pour les autres modes. */
-export function courierChoice(livraison: string | null | undefined): "own" | "shop" | null {
+export function courierChoice(livraison: string | null | undefined): "own" | "shop" | "gp" | null {
   if (livraison === COURIER_OWN.name || livraison === COURIER_OWN.id) return "own";
   if (livraison === COURIER_SHOP.name || livraison === COURIER_SHOP.id) return "shop";
+  if (livraison === COURIER_GP.name || livraison === COURIER_GP.id) return "gp";
   return null;
 }
 
@@ -36,6 +40,7 @@ export function deliveryOffSiteNote(livraison: string | null | undefined) {
   const choice = courierChoice(livraison);
   if (choice === "own") return "Votre livreur récupère la commande auprès de la boutique : nous vous écrivons sur WhatsApp et par e-mail pour convenir du moment.";
   if (choice === "shop") return "La boutique vous envoie un livreur. Le prix de la livraison se règle directement avec lui, il n'est pas payé sur le site.";
+  if (choice === "gp") return "Votre colis part par GP : nous vous écrivons sur WhatsApp et par e-mail pour organiser l'envoi. Le prix du transport se règle directement avec le GP, il n'est pas payé sur le site.";
   return "Les frais de livraison se règlent à part, sur WhatsApp avec la boutique.";
 }
 
@@ -44,6 +49,7 @@ export function deliveryPriceNote(livraison: string | null | undefined) {
   const choice = courierChoice(livraison);
   if (choice === "own") return "Par votre livreur";
   if (choice === "shop") return "À régler au livreur";
+  if (choice === "gp") return "À régler au GP";
   return "Sur WhatsApp";
 }
 
@@ -62,7 +68,7 @@ export type DeliveryOption = { id: string; name: string; delay: string; price: n
 
 export function deliveryOptions(settings: DeliverySettings): DeliveryOption[] {
   if (settings.deliveryMode === "courier") {
-    return [COURIER_SHOP, COURIER_OWN].map((o) => ({ ...o, price: null }));
+    return [COURIER_SHOP, COURIER_OWN, COURIER_GP].map((o) => ({ ...o, price: null }));
   }
   if (settings.deliveryMode === "per_kg") {
     return [

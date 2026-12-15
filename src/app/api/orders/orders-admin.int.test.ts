@@ -189,6 +189,31 @@ describe("nouvelle commande saisie par l'admin", () => {
     expect(await prisma.customerProfile.count()).toBe(1);
   });
 
+  it("envoi par GP : pays de livraison enregistré, transport non encaissé", async () => {
+    await setShopSettings({ deliveryMode: "courier" });
+    const product = await createProduct({ price: 8000 });
+    await loginAsAdmin();
+    const res = await createOrder(
+      jsonRequest("/api/orders/new", {
+        prenom: "Awa",
+        telephone: "+33 6 12 34 56 78",
+        adresse: "12 rue de Paris",
+        ville: "Lyon",
+        country: "France",
+        livraison: "gp",
+        paiement: "wave",
+        items: [{ productId: product.id, quantity: 1 }],
+      }),
+    );
+    expect(res.status).toBe(201);
+    const { order: created } = await readJson<{ order: { id: number } }>(res);
+    const saved = await prisma.order.findUniqueOrThrow({ where: { id: created.id } });
+    expect(saved.livraison).toBe("Envoi par GP (international)");
+    expect(saved.country).toBe("France");
+    expect(Number(saved.shipping)).toBe(0);
+    expect(Number(saved.total)).toBe(8000);
+  });
+
   it("déjà payée : marquée payée et confirmée tout de suite (facture) ; options obligatoires vérifiées", async () => {
     await setShopSettings();
     const product = await createProduct({ price: 5000, colors: ["Noir"] });

@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SHIPPING_LABELS } from "@/lib/shipping";
 import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
-import { SHOP_CITY, SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
+import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { orderLabel } from "@/lib/order-label";
 
 export type InvoicePdfOrder = {
@@ -132,8 +132,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       doc.moveDown(0.3);
     }
     doc.fillColor(SOFT).font("Helvetica").fontSize(8.5);
-    doc.text(SHOP_CITY, left);
-    if (SHOP_WHATSAPP) doc.text(`WhatsApp ${SHOP_WHATSAPP}`);
+    if (SHOP_WHATSAPP) doc.text(`WhatsApp ${SHOP_WHATSAPP}`, left);
 
     doc.fillColor(INK).font("Helvetica-Bold").fontSize(22).text("Facture", left, 48, { width, align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor(SOFT);
@@ -214,7 +213,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     const totalLine = (label: string, value: string, color = INK) => {
       doc.fillColor(color).font("Helvetica").fontSize(10);
       doc.text(label, totalsX, y, { width: 150 });
-      doc.text(value, totalsX + 120, y, { width: 120, align: "right" });
+      doc.text(value, totalsX + 70, y, { width: 170, align: "right" });
       y += 17;
     };
     totalLine("Sous-total", money(order.subtotal));
@@ -224,7 +223,7 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
       totalLine(`Transport ${mode}${w ? ` (${w})` : ""}`, money(shipping));
     } else {
       // Livraison réglée à part, sur WhatsApp : hors total de la facture.
-      if (courier) totalLine("Livraison", `${deliveryPriceNote(order.livraison).toLowerCase()} (hors facture)`);
+      if (courier) totalLine("Livraison", `${deliveryPriceNote(order.livraison)}, hors facture`);
       else totalLine(`Livraison ${mode}`, order.deliveryPaid ? (order.deliveryAmount ? `${money(order.deliveryAmount)} (à part)` : "payée à part") : "réglée à part");
     }
     if (shipping > 0 && w && order.shippingRate) {
@@ -239,12 +238,28 @@ export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
     y += 42;
     totalLine("Moyen de paiement", PAYMENT_NAMES[order.paiement] ?? order.paiement);
 
-    // Pied de page
+    // Pied de page : remerciement puis mentions légales (BRAND.legal).
+    const footerHeight = 60 + BRAND.legal.length * 11;
+    if (y + 24 + footerHeight > doc.page.height - doc.page.margins.bottom) {
+      doc.addPage();
+      y = doc.page.margins.top - 24;
+    }
     y += 24;
     doc.moveTo(left, y).lineTo(right, y).lineWidth(0.8).strokeColor(LINE).stroke();
     doc.fillColor(ACCENT).font("Helvetica-Bold").fontSize(12).text("Merci pour votre confiance", left, y + 14, { width, align: "center" });
-    doc.fillColor(SOFT).font("Helvetica").fontSize(8.5);
-    doc.text(`${SHOP_NAME} — ${SHOP_CITY}`, { width, align: "center" });
+    // Chaque mention centrée à la main : « Libellé : » en gras puis la valeur (deux polices par ligne).
+    let legalY = doc.y + 10;
+    doc.fontSize(8);
+    for (const { label, value } of BRAND.legal) {
+      const head = latin1(`${label} : `);
+      const body = latin1(value);
+      const headW = doc.font("Helvetica-Bold").widthOfString(head);
+      const bodyW = doc.font("Helvetica").widthOfString(body);
+      const x = left + (width - headW - bodyW) / 2;
+      doc.fillColor(MUTED).font("Helvetica-Bold").text(head, x, legalY, { lineBreak: false });
+      doc.fillColor(SOFT).font("Helvetica").text(body, x + headW, legalY, { lineBreak: false });
+      legalY += 11;
+    }
 
     doc.end();
   });

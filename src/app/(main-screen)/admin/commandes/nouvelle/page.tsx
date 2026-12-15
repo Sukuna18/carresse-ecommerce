@@ -9,7 +9,7 @@ import { Plus, Search, Trash2, UserRound } from "lucide-react";
 import { useFetch, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { useStorefrontSettings } from "@/common/components/shop/CurrencySwitcher";
-import { deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions } from "@/lib/delivery";
+import { COURIER_GP, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions } from "@/lib/delivery";
 import { PAYMENT_LABELS, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor } from "@/lib/payment-fees";
 import { orderLabel } from "@/lib/order-label";
@@ -38,7 +38,7 @@ type Product = { id: number; name: string; image: string; price: number | string
 type Line = { key: string; product: Product; quantity: number; selectedOptions: Record<string, string> };
 type KnownCustomer = { prenom: string; nom: string; telephone: string; email: string; adresse: string; quartier: string | null; ville: string };
 
-const EMPTY_CUSTOMER = { prenom: "", nom: "", telephone: "", email: "", adresse: "", quartier: "", ville: "Dakar", notes: "" };
+const EMPTY_CUSTOMER = { prenom: "", nom: "", telephone: "", email: "", adresse: "", quartier: "", ville: "Dakar", country: "Sénégal", notes: "" };
 
 /** Petite attente avant d'interroger le serveur pendant la frappe. */
 function useDebounced(value: string, delay = 300) {
@@ -189,6 +189,8 @@ export default function NouvelleCommande() {
   const perKg = charged && option?.perKg != null;
   // Le client envoie son propre livreur : pas d'adresse de livraison à saisir.
   const needsAddress = settings ? deliveryNeedsAddress(settings.deliveryMode, livraison) : true;
+  // Envoi par GP (international) : le pays de livraison est demandé.
+  const viaGp = settings?.deliveryMode === "courier" && livraison === COURIER_GP.id;
   // Frais PayPal seulement si le client paiera en ligne par PayPal.
   const fee =
     !paid && paiement && settings
@@ -199,6 +201,7 @@ export default function NouvelleCommande() {
     customer.prenom.trim() &&
     isValidPhone(customer.telephone) &&
     (!needsAddress || (customer.adresse.trim() && customer.ville.trim())) &&
+    (!viaGp || customer.country.trim()) &&
     lines.length > 0 &&
     livraison &&
     paiement;
@@ -222,13 +225,14 @@ export default function NouvelleCommande() {
   function submit() {
     if (!ready) {
       toastMessage(
-        lines.length === 0 ? "Ajoute au moins un article" : !livraison || !paiement ? "Choisis la livraison et le paiement" : "Prénom, téléphone, adresse et ville sont obligatoires",
+        lines.length === 0 ? "Ajoute au moins un article" : !livraison || !paiement ? "Choisis la livraison et le paiement" : viaGp ? "Prénom, téléphone, adresse, ville et pays sont obligatoires" : "Prénom, téléphone, adresse et ville sont obligatoires",
         "error",
       );
       return;
     }
     create({
       ...customer,
+      country: viaGp ? customer.country : "Sénégal",
       livraison,
       paiement,
       paid,
@@ -303,6 +307,11 @@ export default function NouvelleCommande() {
                     <TextInput value={customer.ville} onChange={set("ville")} autoComplete="off" />
                   </Field>
                 </div>
+                {viaGp ? (
+                  <Field label="Pays *" hint="Envoi par GP : pays où le colis doit arriver.">
+                    <TextInput value={customer.country} onChange={set("country")} autoComplete="off" />
+                  </Field>
+                ) : null}
                 <Field label="Note">
                   <TextArea value={customer.notes} onChange={set("notes")} className="min-h-[70px]" />
                 </Field>

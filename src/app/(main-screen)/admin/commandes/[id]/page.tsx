@@ -254,6 +254,12 @@ export default function AdminCommandeDetail() {
           `Votre commande ${orderLabel(order)} est prête à être récupérée par votre livreur.`,
           "Quand peut-il passer ? Envoyez-nous son nom et son numéro. Merci !",
         ]
+      : courier === "gp"
+        ? [
+            `Bonjour ${order.prenom} 👋`,
+            `Votre commande ${orderLabel(order)} va partir par GP vers ${order.ville}, ${order.country}.`,
+            "Nous vous envoyons le nom et le numéro du GP ; le prix du transport se règle directement avec lui. Merci !",
+          ]
       : courier === "shop"
         ? [
             `Bonjour ${order.prenom} 👋`,
@@ -541,12 +547,14 @@ export default function AdminCommandeDetail() {
               <div className="flex flex-col gap-3 text-[0.9rem]">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-bold">{order.livraison}</span>
-                  {courier === "own" ? <Badge tone="blue">Livreur du client</Badge> : <Badge tone="amber">Livreur à envoyer</Badge>}
+                  {courier === "own" ? <Badge tone="blue">Livreur du client</Badge> : courier === "gp" ? <Badge tone="blue">GP · international</Badge> : <Badge tone="amber">Livreur à envoyer</Badge>}
                 </p>
                 <p className="text-[#78716C]">
                   {courier === "own"
                     ? "Le client envoie son propre livreur récupérer la commande : convenez du moment avec lui sur WhatsApp ou par e-mail."
-                    : "Envoyez un livreur au client. Le prix de la livraison se règle directement entre le client et le livreur : rien à encaisser ici."}
+                    : courier === "gp"
+                      ? `Confiez le colis à un GP pour ${order.ville}, ${order.country}. Le prix du transport se règle directement entre le client et le GP : rien à encaisser ici.`
+                      : "Envoyez un livreur au client. Le prix de la livraison se règle directement entre le client et le livreur : rien à encaisser ici."}
                 </p>
                 <a
                   href={`https://wa.me/${wa}?text=${encodeURIComponent(deliveryMessage)}`}
@@ -555,7 +563,7 @@ export default function AdminCommandeDetail() {
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-[0.88rem] font-bold text-white"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  {courier === "own" ? "Convenir du retrait" : "Prévenir le client"}
+                  {courier === "own" ? "Convenir du retrait" : courier === "gp" ? "Organiser l'envoi par GP" : "Prévenir le client"}
                 </a>
                 {order.email ? (
                   <a
@@ -563,7 +571,7 @@ export default function AdminCommandeDetail() {
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E2DBD6] bg-white px-4 text-[0.88rem] font-bold text-[#1C1917]"
                   >
                     <Mail className="h-4 w-4" />
-                    {courier === "own" ? "Convenir du retrait par e-mail" : "Prévenir le client par e-mail"}
+                    {courier === "own" ? "Convenir du retrait par e-mail" : courier === "gp" ? "Organiser l'envoi par e-mail" : "Prévenir le client par e-mail"}
                   </a>
                 ) : null}
               </div>

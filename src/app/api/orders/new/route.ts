@@ -28,6 +28,8 @@ const schema = z.object({
   adresse: text(300).optional().default(""),
   quartier: text(120).nullish(),
   ville: text(120).optional().default(""),
+  /** Pays de livraison (envoi par GP à l'étranger) ; Sénégal sinon. */
+  country: text(80).optional().default(""),
   notes: text(1000).nullish(),
   /** Option de livraison de la boutique (zone, ou mode au kilo), comme au checkout. */
   livraison: text(60).min(1),
@@ -90,8 +92,8 @@ export async function POST(req: NextRequest) {
         nom: body.nom,
         email: body.email,
         telephone: body.telephone,
-        country: "Sénégal",
-        countryCode: "SN",
+        country: body.country || "Sénégal",
+        countryCode: !body.country || body.country === "Sénégal" ? "SN" : "",
         adresse: body.adresse || "Récupérée par le livreur du client",
         quartier: body.quartier || null,
         ville: body.ville || "—",

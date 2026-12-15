@@ -252,7 +252,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             {draft.deliveryMode === "zones"
               ? "Le client choisit sa zone ; le prix est ajouté à la commande et payé en ligne."
               : draft.deliveryMode === "courier"
-                ? "La boutique ne gère pas le prix de la livraison. Le client choisit : « J'envoie mon livreur » (il le fait récupérer la commande, sans adresse) ou « La boutique m'envoie un livreur » (prix à voir directement avec le livreur). Aucun prix affiché, le site n'encaisse que les produits."
+                ? "La boutique ne gère pas le prix de la livraison. Le client choisit : « J'envoie mon livreur » (il le fait récupérer la commande, sans adresse) , « La boutique m'envoie un livreur » (prix à voir directement avec le livreur) ou, pour l'étranger, « Envoi par GP » (prix du transport vu avec le GP). Aucun prix affiché, le site n'encaisse que les produits."
               : draft.deliveryMode === "whatsapp"
                 ? "Le client choisit une option, sans prix. Les frais se fixent ensuite avec lui sur WhatsApp ; le site n'encaisse que les produits."
                 : "Transport au poids (Express / Fret), calculé selon le poids des produits et payé avec la commande."}
