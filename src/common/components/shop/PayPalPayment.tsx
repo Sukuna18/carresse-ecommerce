@@ -3,6 +3,7 @@
 import { useState } from "react";
 import customerAxios from "@/lib/axios/customerAxios";
 import { xofToEur } from "@/lib/paypal-rate";
+import { useCurrency } from "@/store/useCurrencyStore";
 
 /** Logo PayPal (le « P »), au format des autres logos de paiement. */
 export function PayPalMark({ size = 40 }: { size?: number }) {
@@ -34,6 +35,7 @@ export async function goToPayPal(reference: string, token: string | null) {
 
 /** « Payer avec PayPal » pour une commande pas encore payée (page de la commande). */
 export function PayPalButton({ reference, token, total, cancelled = false }: { reference: string; token: string | null; total: number; cancelled?: boolean }) {
+  const currency = useCurrency();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -69,7 +71,9 @@ export function PayPalButton({ reference, token, total, cancelled = false }: { r
           </span>
         )}
       </button>
-      <p className="text-center text-[0.74rem] text-shop-muted">Payé en euros au taux fixe (1 € = 655,957 FCFA).</p>
+      <p className="text-center text-[0.74rem] text-shop-muted">
+        {currency === "MAD" ? "Payé en euros sur PayPal." : "Payé en euros au taux fixe (1 € = 655,957 FCFA)."}
+      </p>
       {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-center text-[0.8rem] text-red-700">{error}</p> : null}
     </div>
   );

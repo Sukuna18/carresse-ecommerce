@@ -665,7 +665,8 @@ export default function CheckoutContent() {
           total={total}
           paymentFee={paymentFee}
           paymentFeeLabel={paiement ? `Frais ${PAYMENT_LABELS[paiement]}` : undefined}
-          payNote={currency !== "XOF" ? `Montant payé en francs CFA : ${formatMoney(total)}` : null}
+          // En dirhams (clients du Maroc), aucun montant en francs CFA n'est affiché.
+          payNote={currency === "EUR" ? `Montant payé en francs CFA : ${formatMoney(total)}` : null}
         />
       </div>
     </div>

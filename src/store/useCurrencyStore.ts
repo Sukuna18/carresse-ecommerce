@@ -44,3 +44,11 @@ export function usePrice(fallback?: Currency) {
   const madRate = useCurrencyStore((s) => s.madRate);
   return useCallback((valueXof: number | string | null | undefined) => formatIn(valueXof, currency, madRate), [currency, madRate]);
 }
+
+/**
+ * Montants d'une commande (suivi) : en francs CFA, la devise du paiement, sauf pour un visiteur
+ * en dirhams (Maroc) qui ne voit jamais de francs CFA.
+ */
+export function useOrderPrice() {
+  return usePrice(useCurrency() === "MAD" ? "MAD" : "XOF");
+}

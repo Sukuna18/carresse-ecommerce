@@ -4,7 +4,7 @@ import { PayPalButton } from "./PayPalPayment";
 import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { courierChoice, deliveryOffSiteNote, deliveryPriceNote } from "@/lib/delivery";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useOrderPrice } from "@/store/useCurrencyStore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -97,7 +97,7 @@ interface Order {
 }
 
 export function OrderItemsList({ items }: { items: OrderItem[] }) {
-  const formatPrice = usePrice("XOF");
+  const formatPrice = useOrderPrice();
   return (
     <ul className="divide-y divide-shop-line">
       {items.map((it) => (
@@ -137,7 +137,7 @@ export function OrderTotals({
   /** Livraison réglée sur WhatsApp et marquée payée par la boutique. */
   deliveryPaid?: boolean;
 }) {
-  const formatPrice = usePrice("XOF");
+  const formatPrice = useOrderPrice();
   // Transport = total − (sous-total − remise) : marche aussi pour les anciennes commandes.
   const fee = Number(paymentFee) || 0;
   const shipping = Number(total) - fee - Number(subtotal) + Number(discount);
@@ -224,7 +224,7 @@ export default function OrderTrackingContent({
   const order = data?.results[0]?.order;
   const queryClient = useQueryClient();
   const settings = useStorefrontSettings();
-  const formatPrice = usePrice("XOF");
+  const formatPrice = useOrderPrice();
   // Moyen choisi sur cette page (comme nadirbeauty) : une commande pas encore payée peut être
   // payée autrement. Le serveur change le moyen (et les frais PayPal) au moment du paiement.
   const [payWith, setPayWith] = useState<PaymentMethod | null>(null);
