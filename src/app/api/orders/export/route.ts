@@ -1,3 +1,4 @@
+import { CURRENCY_SHORT, orderCurrency, toXof } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
   const header = [
     "N°", "Référence", "Date", "Statut", "Paiement", "Payée le", "Moyen de paiement", "Prénom", "Nom", "Téléphone", "E-mail",
     "Adresse", "Quartier", "Ville", "Transport", "Poids (kg)", "Articles", "Sous-total", "Remise", "Livraison", "Frais de paiement", "Total",
-    "Livraison payée (WhatsApp)", "Montant livraison", "Lot", "Alerte", "Archivée", "Source",
+    "Devise", "Total (FCFA)", "Livraison payée (WhatsApp)", "Montant livraison", "Lot", "Alerte", "Archivée", "Source",
   ];
   const rows = orders.map((o) => [
     o.number ?? "",
@@ -74,6 +75,8 @@ export async function GET(req: NextRequest) {
     Number(o.shipping),
     Number(o.paymentFee),
     Number(o.total),
+    CURRENCY_SHORT[orderCurrency(o)],
+    toXof(o.total, o.xofRate),
     o.deliveryPaid ? "Oui" : "Non",
     o.deliveryAmount ?? "",
     o.lot?.name ?? "",

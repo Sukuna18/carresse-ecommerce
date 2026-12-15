@@ -9,6 +9,7 @@ import { SHIPPING_LABELS } from "@/lib/shipping";
 import { courierChoice, deliveryPriceNote } from "@/lib/delivery";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { formatPhone } from "@/lib/phone";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { orderLabel } from "@/lib/order-label";
 
 export type InvoicePdfOrder = {
@@ -40,6 +41,8 @@ export type InvoicePdfOrder = {
   paymentFee?: unknown;
   total: unknown;
   items: { productName: string; quantity: number; price: unknown; selectedOptions: unknown }[];
+  /** Devise de la commande (anciennes commandes : FCFA). */
+  currency?: string | null;
 };
 
 const ACCENT: string = BRAND.colors.accent;
@@ -68,11 +71,6 @@ const GREEN = "#047857";
 
 export const PAYMENT_NAMES: Record<string, string> = PAYMENT_LABELS;
 
-/** Les polices intégrées sont Latin-1 : on remplace les espaces fines d'Intl. */
-function money(value: unknown) {
-  const n = Math.round(Number(value) || 0);
-  return `${new Intl.NumberFormat("fr-FR").format(n).replace(/[  ]/g, " ")} FCFA`;
-}
 
 function weight(kg: unknown) {
   const n = Number(kg);
@@ -98,12 +96,15 @@ export function latin1(value: unknown) {
     .replace(/[\u2013\u2014]/g, "-")
     .replace(/\u0153/g, "oe")
     .replace(/\u0152/g, "OE")
-    .replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff]/g, "")
+    // « € » existe dans l'encodage des polices intégrées (WinAnsi) : gardé.
+    .replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff\u20ac]/g, "")
     .replace(/ {2,}/g, " ");
 }
 
 /** Facture A4 d'une commande payée. */
 export function renderInvoicePdf(order: InvoicePdfOrder): Promise<Buffer> {
+  // Montants dans la devise de la commande (polices Latin-1 : espaces fines remplacées par latin1()).
+  const money = (value: unknown) => formatAmount(Number(value) || 0, orderCurrency(order));
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 48, bufferPages: true, info: { Title: `Facture ${orderLabel(order)} — ${SHOP_NAME}` } });
     // Polices intégrées (Latin-1) : tout le texte passe par latin1(), sinon un emoji dans un nom

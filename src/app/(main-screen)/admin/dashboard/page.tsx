@@ -1,4 +1,5 @@
 "use client";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 
 import { BRAND } from "@/config/brand";
 import OrderAlerts from "@/common/components/admin/OrderAlerts";
@@ -24,7 +25,7 @@ type Dashboard = {
   };
   dailyData: { date: string; revenue: number; orders: number }[];
   topProducts: { name: string; revenue: number; qty: number }[];
-  recentOrders: { id: number; reference: string; number?: number | null; prenom: string; nom: string; status: string; total: number; createdAt: string }[];
+  recentOrders: { id: number; reference: string; number?: number | null; prenom: string; nom: string; status: string; total: number; currency?: string | null; createdAt: string }[];
 };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -163,7 +164,7 @@ export default function AdminHome() {
                           title={`${order.prenom} ${order.nom}`}
                           badge={<Badge tone={status.tone}>{status.label}</Badge>}
                           meta={`${orderLabel(order)} · ${dateTime(order.createdAt)}`}
-                          trailing={money(order.total)}
+                          trailing={formatAmount(order.total, orderCurrency(order))}
                         />
                       );
                     })}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import customerAxios from "@/lib/axios/customerAxios";
-import { xofToEur } from "@/lib/paypal-rate";
+import { paypalEurFor } from "@/lib/paypal-rate";
 import { useCurrency } from "@/store/useCurrencyStore";
 
 /** Logo PayPal (le « P »), au format des autres logos de paiement. */
@@ -15,9 +15,9 @@ export function PayPalMark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** Montant payé chez PayPal, en euros (« 167,70 € »). */
-export function paypalEuros(totalXof: number) {
-  return `${xofToEur(totalXof).replace(".", ",")} €`;
+/** Montant payé chez PayPal, en euros (« 167,70 € »), depuis un total dans la devise de la commande. */
+export function paypalEuros(total: number, currency: string | null = "XOF", xofRate = 1) {
+  return `${paypalEurFor(total, currency, xofRate).replace(".", ",")} €`;
 }
 
 /** Démarre le paiement PayPal d'une commande : le client part sur la page PayPal, puis revient. */
@@ -34,8 +34,24 @@ export async function goToPayPal(reference: string, token: string | null) {
 }
 
 /** « Payer avec PayPal » pour une commande pas encore payée (page de la commande). */
-export function PayPalButton({ reference, token, total, cancelled = false }: { reference: string; token: string | null; total: number; cancelled?: boolean }) {
-  const currency = useCurrency();
+export function PayPalButton({
+  reference,
+  token,
+  total,
+  currency: orderCurrency = "XOF",
+  xofRate = 1,
+  cancelled = false,
+}: {
+  reference: string;
+  token: string | null;
+  /** Total dans la devise de la commande. */
+  total: number;
+  currency?: string | null;
+  xofRate?: number;
+  cancelled?: boolean;
+}) {
+  const visitor = useCurrency();
+  const currency = orderCurrency === "XOF" || !orderCurrency ? visitor : orderCurrency;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -67,12 +83,12 @@ export function PayPalButton({ reference, token, total, cancelled = false }: { r
             Payer avec
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/assets/payments/paypal-logo.svg" alt="PayPal" className="h-[18px] w-auto" />
-            <span>· {paypalEuros(total)}</span>
+            <span>· {paypalEuros(total, orderCurrency, xofRate)}</span>
           </span>
         )}
       </button>
       <p className="text-center text-[0.74rem] text-shop-muted">
-        {currency === "MAD" ? "Payé en euros sur PayPal." : "Payé en euros au taux fixe (1 € = 655,957 FCFA)."}
+        {currency !== "XOF" ? "Payé en euros sur PayPal." : "Payé en euros au taux fixe (1 € = 655,957 FCFA)."}
       </p>
       {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-center text-[0.8rem] text-red-700">{error}</p> : null}
     </div>

@@ -2,7 +2,7 @@
 import ShippingEstimate from "./ShippingEstimate";
 import StickyBuyBar from "./StickyBuyBar";
 import ProductGallery from "./ProductGallery";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useShopPrices } from "@/store/useCurrencyStore";
 import { useState } from "react";
 import Link from "next/link";
 import { useFetch } from "@/hooks/useApi";
@@ -15,19 +15,20 @@ import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { toastMessage } from "@/utils/helper";
 import { ContentLoader } from "@/common/components/ui/content-loader";
 import NikeAddToCartButton from "./NikeAddToCartButton";
+import { num } from "./ProductCard";
 import ReviewSection, { Stars, type ProductReview } from "./ReviewSection";
 
 interface ProductOptionValue { id?: number; value: string; image?: string | null; }
 interface ProductOption { id?: number; name: string; values: ProductOptionValue[]; }
 interface ProductDetail {
   id: number; slug: string; name: string; subtitle: string; description: string;
-  price: string; compareAt: string | null; badge: string | null; image: string; images: string[];
+  price: string; compareAt: string | null; priceMad?: string | null; priceEur?: string | null; badge: string | null; image: string; images: string[];
   category: string; stock: number; weight?: string | null; isNew: boolean; isBestSeller: boolean; isPreorder: boolean; options: ProductOption[];
 }
 type Review = ProductReview;
 
 export default function ProductDetailContent({ slug }: { slug: string }) {
-  const formatPrice = usePrice();
+  const shop = useShopPrices();
   const { data, isLoading } = useFetch<{ product: ProductDetail; reviews: Review[] }>("storefront-product", `/storefront/products/${slug}`);
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
@@ -89,7 +90,7 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
   const chosenImage =
     product.options.flatMap((o) => o.values.filter((v) => chosen[o.name] === v.value && v.image).map((v) => v.image!))[0] ?? product.image;
   const addChosen = () =>
-    addToCart({ productId: product.id, slug: product.slug, name: product.name, subtitle: product.subtitle, image: chosenImage, price: Number(product.price), quantity, selectedOptions: chosen });
+    addToCart({ productId: product.id, slug: product.slug, name: product.name, subtitle: product.subtitle, image: chosenImage, price: Number(product.price), priceMad: num(product.priceMad), priceEur: num(product.priceEur), quantity, selectedOptions: chosen });
   const chooseOption = (name: string, value: string, image?: string | null) => {
     setSelectedOptions((prev) => ({ ...prev, [name]: value }));
     // La couleur choisie a sa photo : on l'affiche.
@@ -108,8 +109,8 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
           {/* 1. Prix (comme nadirbeauty : prix puis achat, tout en haut) */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-[1.7rem] font-extrabold text-shop-ink sm:text-[2rem]">{formatPrice(product.price)}</span>
-              {hasPromo && <span className="text-[1.05rem] text-shop-muted line-through">{formatPrice(product.compareAt!)}</span>}
+              <span className="text-[1.7rem] font-extrabold text-shop-ink sm:text-[2rem]">{shop.format(shop.unit(product))}</span>
+              {hasPromo && <span className="text-[1.05rem] text-shop-muted line-through">{shop.format(shop.compareAt(product) ?? 0)}</span>}
               {hasPromo && (
                 <span className="self-center rounded-full bg-shop-accent px-2 py-0.5 text-[0.72rem] font-extrabold text-white">
                   -{Math.round((1 - Number(product.price) / Number(product.compareAt!)) * 100)} %
@@ -195,7 +196,7 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
         targetId="buy-row"
         quantity={quantity}
         onQuantity={setQuantity}
-        total={formatPrice(Number(product.price) * quantity)}
+        total={shop.format(shop.unit(product) * quantity)}
         onAdd={addChosen}
       />
     </div>

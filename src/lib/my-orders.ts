@@ -15,6 +15,8 @@ export type RememberedOrder = {
   /** Jeton du lien de suivi signé (null pour les anciennes entrées). */
   token: string | null;
   total: number;
+  /** Devise du total (absente des anciennes entrées : FCFA). */
+  currency?: string | null;
   createdAt: string;
   savedAt?: number;
 };

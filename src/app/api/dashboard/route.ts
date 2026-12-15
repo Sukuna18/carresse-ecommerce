@@ -1,3 +1,4 @@
+import { toXof } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
     OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }],
   };
   const [paidOrders, orders, productsCount, collectionsCount, reviewsCount, pendingOrders, confirmedOrders, recentOrders, outOfStock, pendingReviews, pendingSum] = await Promise.all([
-    prisma.order.findMany({ where: paidWhere, select: { total: true, paidAt: true, createdAt: true } }),
+    prisma.order.findMany({ where: paidWhere, select: { total: true, xofRate: true, paidAt: true, createdAt: true } }),
     prisma.order.findMany({
       where: { createdAt: { gte: since } },
       select: { total: true, status: true, paiement: true, createdAt: true },
@@ -31,20 +32,21 @@ export async function GET(req: NextRequest) {
     prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       take: 6,
-      select: { id: true, reference: true, number: true, prenom: true, nom: true, status: true, total: true, createdAt: true },
+      select: { id: true, reference: true, number: true, prenom: true, nom: true, status: true, total: true, currency: true, createdAt: true },
     }),
     prisma.product.count({ where: { disabled: false, isPreorder: false, stock: { lte: 0 } } }),
     prisma.review.count({ where: { approved: false } }),
-    prisma.order.aggregate({ where: { status: "PENDING" }, _sum: { total: true } }),
+    prisma.order.findMany({ where: { status: "PENDING" }, select: { total: true, xofRate: true } }),
   ]);
 
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
   const paidOn = (o: { paidAt: Date | null; createdAt: Date }) => o.paidAt ?? o.createdAt;
   const weekOrders = paidOrders.filter((o) => paidOn(o) >= weekAgo);
-  const pendingTotal = Number(pendingSum._sum.total ?? 0);
+  // Tout est ramené en FCFA : une commande en DH ou en € compte au taux du jour de la commande.
+  const pendingTotal = pendingSum.reduce((sum, o) => sum + toXof(o.total, o.xofRate), 0);
 
-  const totalRevenue = paidOrders.reduce((sum, o) => sum + Number(o.total), 0);
+  const totalRevenue = paidOrders.reduce((sum, o) => sum + toXof(o.total, o.xofRate), 0);
 
   // CA par jour (30 derniers jours)
   const dayMap = new Map<string, { revenue: number; orders: number }>();
@@ -58,7 +60,7 @@ export async function GET(req: NextRequest) {
     const key = paidOn(o).toISOString().slice(0, 10);
     const entry = dayMap.get(key);
     if (entry) {
-      entry.revenue += Number(o.total);
+      entry.revenue += toXof(o.total, o.xofRate);
       entry.orders += 1;
     }
   }
@@ -83,13 +85,13 @@ export async function GET(req: NextRequest) {
   // Top produits (commandes payées sur 30 jours)
   const orderItems = await prisma.orderItem.findMany({
     where: { order: paidWhere },
-    select: { productName: true, quantity: true, price: true },
+    select: { productName: true, quantity: true, price: true, order: { select: { xofRate: true } } },
   });
   const prodMap = new Map<string, { qty: number; revenue: number }>();
   for (const it of orderItems) {
     const cur = prodMap.get(it.productName) ?? { qty: 0, revenue: 0 };
     cur.qty += it.quantity;
-    cur.revenue += Number(it.price) * it.quantity;
+    cur.revenue += toXof(Number(it.price) * it.quantity, it.order.xofRate);
     prodMap.set(it.productName, cur);
   }
   const topProducts = Array.from(prodMap.entries())
@@ -105,7 +107,7 @@ export async function GET(req: NextRequest) {
       pendingOrders,
       productsCount,
       collectionsCount,
-      weekRevenue: weekOrders.reduce((sum, o) => sum + Number(o.total), 0),
+      weekRevenue: weekOrders.reduce((sum, o) => sum + toXof(o.total, o.xofRate), 0),
       weekOrders: weekOrders.length,
       pendingTotal,
       outOfStock,

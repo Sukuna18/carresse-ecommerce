@@ -5,6 +5,7 @@
  * (updateMany conditionnel) : un double clic ou deux admins en même temps ne
  * l'appliquent pas deux fois.
  */
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -142,7 +143,7 @@ export async function applyOrderAction(
       log = {
         action: "STATUS",
         details: paid
-          ? `Statut → Annulée (elle était payée : remboursement de ${new Intl.NumberFormat("fr-FR").format(Number(order.total))} FCFA à faire au client)`
+          ? `Statut → Annulée (elle était payée : remboursement de ${formatAmount(Number(order.total), orderCurrency(order))} à faire au client)`
           : "Statut → Annulée",
       };
       break;

@@ -1,6 +1,6 @@
 import { PAYMENT_LABELS, isManualMethod, manualPaymentInfo, type ManualMethod, MANUAL_METHODS } from "@/lib/payments";
 import { getShopSettings } from "@/lib/shop-settings";
-import { switchPaymentMethod } from "@/lib/payment-switch";
+import { FOREIGN_CURRENCY_METHODS, methodAllowedFor, switchPaymentMethod } from "@/lib/payment-switch";
 import { stripe } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
 import { alertPaymentProof } from "@/lib/admin-alerts";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const order = await prisma.order.findUnique({
       where: { reference },
-      select: { id: true, reference: true, number: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentRef: true },
+      select: { id: true, reference: true, number: true, total: true, prenom: true, customerId: true, status: true, paiement: true, paymentStatus: true, paymentFee: true, paymentRef: true, currency: true, xofRate: true },
     });
     if (!order) return notFound;
     const customer = await getCustomer(req);
@@ -40,6 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!allowed) return notFound;
     if (order.status === "CANCELLED") return NextResponse.json({ message: "Cette commande a été annulée." }, { status: 409 });
     if (order.paymentStatus === "paid") return NextResponse.json({ message: "Cette commande est déjà payée." }, { status: 409 });
+    // Wave et Orange Money encaissent en FCFA : pas pour une commande en euros ou en dirhams.
+    if (!methodAllowedFor(order, "wave")) return NextResponse.json({ message: FOREIGN_CURRENCY_METHODS }, { status: 409 });
 
     const form = await req.formData().catch(() => null);
     const settings = await getShopSettings();

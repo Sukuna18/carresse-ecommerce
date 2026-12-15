@@ -41,6 +41,7 @@ import { useFetchOne, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { cn } from "@/lib/utils";
 import { SHIPMENT_STATUS } from "@/common/constants";
+import { CURRENCY_SHORT, formatAmount, orderCurrency } from "@/lib/currency";
 import {
   AdminPage,
   Badge,
@@ -56,7 +57,6 @@ import {
   TextInput,
   Thumb,
   TwoColumns,
-  money,
   INPUT_CLASS,
 } from "@/common/components/admin/kit";
 import {
@@ -237,6 +237,9 @@ export default function AdminCommandeDetail() {
     );
   }
 
+  // Montants de la commande dans sa devise (FCFA, € ou DH : celle choisie par le client).
+  const currency = orderCurrency(order);
+  const money = (value: number | string | null | undefined) => formatAmount(value, currency);
   const cancelled = order.status === "CANCELLED";
   const delivered = order.status === "DELIVERED";
   const simple = getSimpleStatus(order);
@@ -306,7 +309,7 @@ export default function AdminCommandeDetail() {
     }
     setMenuOpen(false);
     const subject = `Votre facture ${orderLabel(order!)}`;
-    window.location.href = `mailto:${encodeURIComponent(order!.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildReceipt(order!, money, invoiceUrl, trackUrl))}`;
+    window.location.assign(`mailto:${encodeURIComponent(order!.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildReceipt(order!, money, invoiceUrl, trackUrl))}`);
     addComment({ message: "Facture envoyée au client par e-mail", kind: "receipt" });
   }
 
@@ -1135,7 +1138,7 @@ export default function AdminCommandeDetail() {
           <p className="text-[0.9rem] text-[#57534E]">
             Livraison {(SHIPPING_LABELS[order.livraison] ?? order.livraison).toLowerCase()} de la commande {orderLabel(order)}, réglée avec le client sur WhatsApp.
           </p>
-          <Field label="Montant payé (FCFA, facultatif)">
+          <Field label={`Montant payé (${CURRENCY_SHORT[currency]}, facultatif)`}>
             <TextInput inputMode="numeric" value={deliveryAmount} onChange={(e) => setDeliveryAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder="Ex. 8000" />
           </Field>
         </div>

@@ -1,3 +1,4 @@
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/prisma";
 import { emailConfigured, sendEmail } from "@/lib/email";
@@ -27,7 +28,7 @@ export async function sendOrderAlertEmail(orderId: number, alert: OrderAlert) {
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, reference: true, number: true, prenom: true, email: true, total: true, alertMessage: true },
+      select: { id: true, reference: true, number: true, prenom: true, email: true, total: true, currency: true, alertMessage: true },
     });
     if (!order?.email) return { ok: false, error: "no-email" };
     if (!emailConfigured()) {
@@ -44,7 +45,7 @@ export async function sendOrderAlertEmail(orderId: number, alert: OrderAlert) {
 
     const content = ORDER_ALERT_CUSTOMER[alert];
     const trackUrl = absoluteUrl(trackingPath(order));
-    const amount = `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(order.total) || 0))} FCFA`;
+    const amount = formatAmount(Number(order.total) || 0, orderCurrency(order));
     const lines = [
       content.text,
       alert === "payment_missing" ? `Montant attendu : ${amount}.` : null,

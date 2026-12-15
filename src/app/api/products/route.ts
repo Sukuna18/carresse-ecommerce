@@ -1,3 +1,4 @@
+import { optionalPrice } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAuth } from "@/lib/auth";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
 
   const body = await req.json();
-  const { name, slug, subtitle, description, price, compareAt, badge, image, images, category, stock, weight, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
+  const { name, slug, subtitle, description, price, compareAt, priceMad, priceEur, badge, image, images, category, stock, weight, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
 
   if (!name?.trim() || !slug?.trim()) {
     return NextResponse.json({ message: "Nom et slug requis" }, { status: 400 });
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
       description: description?.trim() ?? "",
       price: Number(price),
       compareAt: compareAt ? Number(compareAt) : null,
+      priceMad: optionalPrice(priceMad),
+      priceEur: optionalPrice(priceEur),
       badge: badge?.trim() || null,
       image: image ?? "",
       images: images ?? [],

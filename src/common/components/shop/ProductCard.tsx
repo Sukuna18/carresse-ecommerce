@@ -1,5 +1,5 @@
 "use client";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useShopPrices } from "@/store/useCurrencyStore";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,6 +22,9 @@ export interface Product {
   subtitle: string;
   price: string | number;
   compareAt: string | number | null;
+  /** Prix saisis en dirhams / euros (vides : calculés depuis le FCFA). */
+  priceMad?: string | number | null;
+  priceEur?: string | number | null;
   badge: string | null;
   image: string;
   category?: string;
@@ -33,10 +36,15 @@ export interface Product {
   createdAt?: string;
 }
 
-/** Prix en FCFA (admin, Wave, e-mails). Côté vitrine, utiliser usePrice(). */
+/** Prix en FCFA (admin, Wave, e-mails). Côté vitrine, utiliser useShopPrices(). */
 export function formatPrice(p: string | number) {
   const n = typeof p === "string" ? parseFloat(p) : p;
   return formatMoney(n);
+}
+
+/** Prix facultatif (DH, €) reçu de l'API. */
+export function num(value: string | number | null | undefined) {
+  return value == null || value === "" ? null : Number(value);
 }
 
 export function discountOf(p: Pick<Product, "price" | "compareAt">) {
@@ -67,7 +75,7 @@ export default function ProductCard({ p }: { p: Product }) {
   const isFavorite = useFavoritesStore((s) => s.ids.includes(p.id));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
 
-  const formatPrice = usePrice();
+  const shop = useShopPrices();
   const discount = discountOf(p);
   const badges = productBadges(p);
 
@@ -90,7 +98,7 @@ export default function ProductCard({ p }: { p: Product }) {
     setTimeout(() => setLoading(false), 400);
     addToCart({
       productId: p.id, slug: p.slug, name: p.name, subtitle: p.subtitle,
-      image: p.image, price: Number(p.price), quantity: 1, selectedOptions: {},
+      image: p.image, price: Number(p.price), priceMad: num(p.priceMad), priceEur: num(p.priceEur), quantity: 1, selectedOptions: {},
     });
   };
 
@@ -139,10 +147,10 @@ export default function ProductCard({ p }: { p: Product }) {
         <div className="mt-auto flex items-end justify-between gap-2">
           <div className="flex flex-col leading-tight">
             <span className={"text-[1rem] font-extrabold " + (discount > 0 ? "text-shop-accent" : "text-shop-ink")}>
-              {formatPrice(p.price)}
+              {shop.format(shop.unit(p))}
             </span>
             {discount > 0 && (
-              <span className="text-[0.7rem] text-shop-muted line-through">{formatPrice(p.compareAt!)}</span>
+              <span className="text-[0.7rem] text-shop-muted line-through">{shop.format(shop.compareAt(p) ?? 0)}</span>
             )}
           </div>
 

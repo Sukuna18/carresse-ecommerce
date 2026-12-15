@@ -7,6 +7,7 @@ import { Btn, Field, INPUT_CLASS, TextInput } from "@/common/components/admin/ki
 import { formatPhone } from "@/lib/phone";
 import { orderLabel } from "@/lib/order-label";
 import { formatMoney } from "@/lib/money";
+import { orderCurrency } from "@/lib/currency";
 import { whatsappNumber, type Order } from "../order-shared";
 
 export type GpSave = { name: string | null; phone: string; agreedPrice: number | null };
@@ -68,7 +69,7 @@ export function GpBlock({ order, saving, onSave }: { order: Order; saving: boole
           <p className="text-[0.95rem] font-bold text-[#1C1917]">{order.gpName || "GP"}</p>
           <p className="text-[0.88rem] text-[#44403C]">{formatPhone(order.gpPhone)}</p>
           {order.gpAgreedPrice != null ? (
-            <p className="text-[0.84rem] text-[#3730A3]">Prix convenu : {formatMoney(order.gpAgreedPrice)} (payé au GP, hors total)</p>
+            <p className="text-[0.84rem] text-[#3730A3]">Prix convenu : {formatMoney(order.gpAgreedPrice, orderCurrency(order))} (payé au GP, hors total)</p>
           ) : null}
           <div className="mt-2 grid grid-cols-2 gap-2">
             <a href={`tel:+${gpDigits}`} className="flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white text-[0.86rem] font-bold text-[#1C1917]">

@@ -3,6 +3,7 @@
  * checkout (lien signé qui le restaure) et commande mobile money jamais payée (lien de suivi
  * pour payer et envoyer le reçu). Envoyées par l'admin, une à la fois, jamais automatiquement.
  */
+import { orderCurrency } from "@/lib/currency";
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/prisma";
 import { emailConfigured, sendEmail } from "@/lib/email";
@@ -86,7 +87,7 @@ export async function emailAbandonedCart(id: number, origin: string): Promise<Re
 export async function emailUnpaidOrder(id: number, origin: string): Promise<ReminderResult> {
   const order = await prisma.order.findUnique({
     where: { id },
-    select: { id: true, reference: true, number: true, prenom: true, email: true, total: true, paiement: true, paymentStatus: true },
+    select: { id: true, reference: true, number: true, prenom: true, email: true, total: true, currency: true, paiement: true, paymentStatus: true },
   });
   if (!order) return { ok: false, status: 404, message: "Commande introuvable" };
   if (order.paymentStatus === "paid") return { ok: false, status: 400, message: "Cette commande est déjà payée" };
@@ -99,7 +100,7 @@ export async function emailUnpaidOrder(id: number, origin: string): Promise<Remi
     prenom: order.prenom,
     title: `Commande ${reference} : paiement en attente`,
     lines: [
-      `Votre commande ${reference} (${formatMoney(Number(order.total))}) est bien enregistrée, mais nous n'avons pas encore reçu le paiement ${label}.`,
+      `Votre commande ${reference} (${formatMoney(Number(order.total), orderCurrency(order))}) est bien enregistrée, mais nous n'avons pas encore reçu le paiement ${label}.`,
       `Pour la confirmer : payez avec ${label}, puis envoyez la capture du reçu depuis le suivi de votre commande.`,
     ],
     button: "Payer et envoyer mon reçu",

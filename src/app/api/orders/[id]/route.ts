@@ -1,3 +1,4 @@
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { INVALID_GP_PHONE } from "@/lib/gp";
@@ -155,7 +156,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
   }
   if (delivery) {
-    const amount = delivery.amount ? ` (${new Intl.NumberFormat("fr-FR").format(delivery.amount)} FCFA)` : "";
+    const amount = delivery.amount ? ` (${formatAmount(delivery.amount, orderCurrency(existing))})` : "";
     await prisma.auditLog.create({
       data: {
         action: "DELIVERY",
@@ -172,7 +173,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const gpName = gp.name || null;
     const agreed = gp.agreedPrice ?? null;
     await prisma.order.update({ where: { id: orderId }, data: { gpPhone, gpName, gpAgreedPrice: agreed } });
-    const price = agreed != null ? ` · prix convenu ${new Intl.NumberFormat("fr-FR").format(agreed)} FCFA` : "";
+    const price = agreed != null ? ` · prix convenu ${formatAmount(agreed, orderCurrency(existing))}` : "";
     await prisma.auditLog.create({
       data: { action: "UPDATE", entite: "Order", entiteId: orderId, details: `GP enregistré : ${[gpName, gpPhone].filter(Boolean).join(" · ")}${price}` },
     });

@@ -8,6 +8,8 @@ export const productCardSelect = {
   subtitle: true,
   price: true,
   compareAt: true,
+  priceMad: true,
+  priceEur: true,
   badge: true,
   image: true,
   category: true,

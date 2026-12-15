@@ -7,6 +7,8 @@ export const productSchema = z.object({
   description: z.string().min(1, "La description est requise"),
   price: z.coerce.number().min(1, "Le prix doit être positif"),
   compareAt: z.coerce.number().optional().nullable(),
+  priceMad: z.number().positive("Le prix en dirhams doit être positif").optional().nullable(),
+  priceEur: z.number().positive("Le prix en euros doit être positif").optional().nullable(),
   badge: z.string().optional().nullable(),
   image: z.string().min(1, "L'image principale est requise"),
   images: z.array(z.string()).default([]),

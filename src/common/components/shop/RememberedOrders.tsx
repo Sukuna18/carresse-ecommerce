@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Package, PackageSearch } from "lucide-react";
 import { readRememberedOrders, rememberedOrderHref, type RememberedOrder } from "@/lib/my-orders";
-import { usePrice } from "@/store/useCurrencyStore";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { orderLabel } from "@/lib/order-label";
 
 /**
@@ -14,7 +14,6 @@ import { orderLabel } from "@/lib/order-label";
 export default function RememberedOrders({ variant = "tracking" }: { variant?: "tracking" | "account" }) {
   const [orders, setOrders] = useState<RememberedOrder[]>([]);
   const [ready, setReady] = useState(false);
-  const price = usePrice();
   useEffect(() => {
     // localStorage n'est lisible qu'après le montage.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -63,7 +62,7 @@ export default function RememberedOrders({ variant = "tracking" }: { variant?: "
                   {new Date(o.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                 </span>
               </span>
-              <span className="text-sm font-bold text-shop-ink">{price(o.total)}</span>
+              <span className="text-sm font-bold text-shop-ink">{formatAmount(o.total, orderCurrency(o))}</span>
               <span className="rounded-full bg-shop-ink px-3 py-1 text-[0.7rem] font-bold text-white">Suivre</span>
             </Link>
           </li>

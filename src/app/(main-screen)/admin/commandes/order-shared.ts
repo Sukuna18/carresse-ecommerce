@@ -24,6 +24,9 @@ export type OrderEvent = {
 export type Order = {
   id: number;
   reference: string;
+  /** Devise de la commande (FCFA par défaut) et taux vers le FCFA au jour de la commande. */
+  currency?: string | null;
+  xofRate?: string | number | null;
   /** Numéro lisible (#27), voir orderLabel. */
   number?: number | null;
   status: OrderStatus;

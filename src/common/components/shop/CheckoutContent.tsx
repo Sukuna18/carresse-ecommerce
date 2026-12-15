@@ -20,13 +20,13 @@ import CheckoutStepper, { type Step } from "./CheckoutStepper";
 import CheckoutSummary from "./CheckoutSummary";
 import { Banknote } from "lucide-react";
 import CheckoutConfirmation from "./CheckoutConfirmation";
-import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import myAxios from "@/lib/axios/myAxios";
 import { formatWeight } from "@/lib/shipping";
 import { COURIER_GP, GP_MODE_LABELS, GP_MODES, type GpMode, deliveryChargedOnline, deliveryNeedsAddress, deliveryOptions, deliveryPriceNote } from "@/lib/delivery";
-import { PAYMENT_LABELS, isManualMethod, type PaymentMethod } from "@/lib/payments";
-import { useCurrency, usePrice } from "@/store/useCurrencyStore";
+import { PAYMENT_LABELS, methodsForCurrency, isManualMethod, type PaymentMethod } from "@/lib/payments";
+import { useShopPrices } from "@/store/useCurrencyStore";
+import { roundAmount, xofRateFor, CURRENCY_SHORT } from "@/lib/currency";
 import ManualPayment, { MethodLogo, clearManualPending, readManualPending, saveManualPending, type ManualPending } from "./ManualPayment";
 import { useSampleName } from "@/lib/sample-name";
 
@@ -43,7 +43,11 @@ export default function CheckoutContent() {
   const sample = useSampleName();
   const items = useCartStore((s) => s.items);
   const cartHydrated = useCartStore((s) => s.hydrated);
-  const subtotal = useCartStore((s) => s.subtotal());
+  // Prix dans la devise du client (prix DH / € saisis par la boutique, sinon convertis) : la commande
+  // est passée et payée dans cette devise ; le serveur refait le même calcul.
+  const shop = useShopPrices();
+  const currency = shop.currency;
+  const subtotal = shop.subtotal(items);
   const clearCart = useCartStore((s) => s.clearCart);
 
   const customer = useCustomerStore((s) => s.customer);
@@ -99,7 +103,7 @@ export default function CheckoutContent() {
     }));
   }, [customer]);
   const [promoCode, setPromoCode] = useState("");
-  const [promoData, setPromoData] = useState<{ id: number; discount: number; code: string } | null>(null);
+  const [promoData, setPromoData] = useState<{ id: number; discount: number; code: string; currency?: string } | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
   const [orderToken, setOrderToken] = useState<string | null>(null);
@@ -150,9 +154,9 @@ export default function CheckoutContent() {
     setManualOutcome(outcome);
   };
 
-  const price = usePrice();
-  const currency = useCurrency();
-  const formatPrice = price;
+  /** Frais réglés en FCFA dans Réglages (zones, au kilo), affichés dans la devise du client. */
+  const price = (xof: number) => shop.format(shop.fromXof(xof));
+  const formatPrice = shop.format;
 
   // Livraison et paiement selon les réglages de la boutique (Admin → Réglages).
   const shopSettings = useStorefrontSettings();
@@ -193,28 +197,33 @@ export default function CheckoutContent() {
       window.removeEventListener("pageshow", back);
     };
   }, [paypalLeft]);
-  const methods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
+  // En euros ou en dirhams : PayPal et paiement à la livraison (Wave, Orange Money, carte : FCFA).
+  const allMethods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
+  const methods: PaymentMethod[] = methodsForCurrency(allMethods, currency);
+  const fcfaOnly = allMethods.filter((m) => !methods.includes(m));
   const paiement = (methods.includes(form.paiement as PaymentMethod) ? form.paiement : methods[0]) as PaymentMethod | undefined;
   const selectedOption = options.find((o) => o.id === livraison);
   const livraisonFee: number | null = !deliveryChargedOnline(deliveryMode)
     ? null
     : deliveryMode === "per_kg"
-      ? (quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
-      : (selectedOption?.price ?? 0);
+      ? shop.fromXof(quote?.options.find((o) => o.id === livraison)?.fee ?? 0)
+      : shop.fromXof(selectedOption?.price ?? 0);
   // Mode « courier » : le client envoie son livreur, ou la boutique lui en envoie un (prix vu avec le livreur).
   const courier = deliveryMode === "courier";
   const needsAddress = deliveryNeedsAddress(deliveryMode, livraison);
   // Envoi par GP : pour l'étranger, le pays de livraison est demandé.
   const viaGp = courier && livraison === COURIER_GP.id;
-  const discount = promoData?.discount ?? 0;
+  // Remise calculée dans la devise du panier : à revalider si le client change de devise.
+  const discount = promoData && promoData.currency === currency ? promoData.discount : 0;
   // Ce que contient la commande : si rien n'a changé, une commande PayPal déjà créée est reprise.
-  const cartSignature = JSON.stringify([items.map((it) => [it.productId, it.quantity, it.selectedOptions]), livraison, promoData?.id ?? null, form]);
-  const beforeFee = subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0);
+  const cartSignature = JSON.stringify([items.map((it) => [it.productId, it.quantity, it.selectedOptions]), livraison, promoData?.id ?? null, form, currency]);
+  const beforeFee = roundAmount(subtotal - discount + (subtotal > 0 ? (livraisonFee ?? 0) : 0), currency);
   // Frais PayPal (réglés dans l'admin) : le serveur fait le même calcul et l'ajoute au total.
   const feeSettings = { paypalFeePercent: shopSettings?.paypalFeePercent ?? 0, paypalFeeFixed: shopSettings?.paypalFeeFixed ?? 0 };
-  const paymentFee = paiement ? paymentFeeFor(feeSettings, paiement, beforeFee) : 0;
-  const total = beforeFee + paymentFee;
-  const paypalFee = paymentFeeFor(feeSettings, "paypal", beforeFee);
+  const paymentFee = paiement ? paymentFeeFor(feeSettings, paiement, beforeFee, currency, shop.madRate) : 0;
+  const total = roundAmount(beforeFee + paymentFee, currency);
+  const paypalFee = paymentFeeFor(feeSettings, "paypal", beforeFee, currency, shop.madRate);
+  const paypalAmount = (amount: number) => paypalEuros(amount, currency, xofRateFor(currency, shop.madRate));
 
   type PlacedOrder = { order: { reference: string; number?: number | null; total: string | number; paiement: string }; accessToken?: string | null };
   const createOrder = useMutationApi<PlacedOrder, Record<string, unknown>>("/storefront/orders", "POST", {
@@ -235,7 +244,7 @@ export default function CheckoutContent() {
       setPlacedPrenom(form.prenom);
       setPlacedMethod(placed.paiement);
       // Sans compte : la commande est retrouvable depuis cet appareil.
-      rememberOrder({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), createdAt: new Date().toISOString() });
+      rememberOrder({ reference: placed.reference, number: placed.number ?? null, token, total: Number(placed.total), currency, createdAt: new Date().toISOString() });
       clearCart();
       clearDraftKey();
       if (placed.paiement === "card") {
@@ -255,11 +264,11 @@ export default function CheckoutContent() {
     },
   });
 
-  const validatePromo = useMutationApi<{ id: number; discount: number; code: string }, { code: string; orderAmount: number }>(
+  const validatePromo = useMutationApi<{ id: number; discount: number; code: string }, { code: string; orderAmount: number; currency: string }>(
     "/storefront/promo/validate", "POST",
     {
-      onSuccess: (data) => {
-        setPromoData(data);
+      onSuccess: (data, body) => {
+        setPromoData({ ...data, currency: body.currency });
         toastMessage("Code promo appliqué", "success");
       },
       onError: () => {
@@ -312,7 +321,7 @@ export default function CheckoutContent() {
     setPaypalError(null);
     try {
       await goToPayPal(order.reference, order.token);
-      rememberOrder({ reference: order.reference, number: order.number, token: order.token, total: order.total, createdAt: new Date().toISOString() });
+      rememberOrder({ reference: order.reference, number: order.number, token: order.token, total: order.total, currency, createdAt: new Date().toISOString() });
       clearCart();
       setPaypalLeft(order);
     } catch (err) {
@@ -339,11 +348,12 @@ export default function CheckoutContent() {
       ...(viaGp ? (form.gpMode === "own" ? {} : { gpPhone: "", gpName: "" }) : { gpMode: null, gpPhone: "", gpName: "" }),
       livraison,
       paiement,
+      currency,
       // Le serveur recalcule prix, remise et total depuis la base.
       items: items.map((it) => ({
         productId: it.productId, quantity: it.quantity, selectedOptions: it.selectedOptions,
       })),
-      promoCodeId: promoData?.id ?? null,
+      promoCodeId: discount > 0 ? (promoData?.id ?? null) : null,
       draftKey: draftKey(),
     });
   };
@@ -620,12 +630,18 @@ export default function CheckoutContent() {
                     Le paiement en ligne sera bientôt disponible. Contactez la boutique sur WhatsApp pour commander.
                   </p>
                 ) : null}
+                {fcfaOnly.length > 0 && methods.length > 0 ? (
+                  <p className="rounded-xl bg-shop-bg px-3 py-2 text-[0.75rem] text-stone-600">
+                    En {CURRENCY_SHORT[currency]}, le paiement se fait par {methods.map((m) => PAYMENT_LABELS[m] ?? m).join(" ou ")}.{" "}
+                    {fcfaOnly.map((m) => PAYMENT_LABELS[m] ?? m).join(", ")} : passez la devise en FCFA (en haut de la page).
+                  </p>
+                ) : null}
                 {methods
                   .map((id) =>
                     id === "card"
                       ? { id, label: "Carte bancaire", desc: "Paiement sécurisé par Stripe, sans quitter le site", logo: <StripeMark size={40} />, extra: <CardBrands size={20} /> }
                       : id === "paypal"
-                        ? { id, label: "PayPal", desc: `Payé en euros : ${paypalEuros(beforeFee + paypalFee)} (taux fixe)${paypalFee > 0 ? ` · frais PayPal inclus (${formatPrice(paypalFee)})` : ""}`, logo: <PayPalMark size={40} />, extra: null }
+                        ? { id, label: "PayPal", desc: `${currency === "EUR" ? "Paiement sécurisé PayPal" : `Payé en euros : ${paypalAmount(beforeFee + paypalFee)}${currency === "XOF" ? " (taux fixe)" : ""}`}${paypalFee > 0 ? ` · frais PayPal inclus (${formatPrice(paypalFee)})` : ""}`, logo: <PayPalMark size={40} />, extra: null }
                         : id === "cash"
                           ? { id, label: "Paiement à la livraison", desc: "Vous payez au livreur à la réception (espèces, Wave ou Orange Money)", logo: <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-shop-accent-soft text-shop-accent"><Banknote size={22} /></span>, extra: null }
                         : { id, label: PAYMENT_LABELS[id as "wave"], desc: `Payez dans l'app ${PAYMENT_LABELS[id]}, puis envoyez la capture du reçu`, logo: <MethodLogo method={id} size={40} />, extra: null },
@@ -654,7 +670,7 @@ export default function CheckoutContent() {
                 <div className="flex gap-2">
                   <input className={inputCls} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="SAISON10" />
                   <button
-                    onClick={() => validatePromo.mutate({ code: promoCode, orderAmount: subtotal })}
+                    onClick={() => validatePromo.mutate({ code: promoCode, orderAmount: subtotal, currency })}
                     disabled={validatePromo.isPending || !promoCode}
                     className="border border-shop-accent px-6 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-shop-accent hover:bg-shop-accent-dark hover:text-white disabled:opacity-50"
                   >
@@ -688,7 +704,7 @@ export default function CheckoutContent() {
                     : paiement === "card"
                       ? `Payer par carte · ${formatPrice(total)}`
                       : paiement === "paypal"
-                        ? `Payer avec PayPal · ${paypalEuros(total)}`
+                        ? `Payer avec PayPal · ${paypalAmount(total)}`
                       : paiement
                         ? `Payer avec ${PAYMENT_LABELS[paiement]} · ${formatPrice(total)}`
                         : "Paiement indisponible"}
@@ -707,8 +723,8 @@ export default function CheckoutContent() {
           total={total}
           paymentFee={paymentFee}
           paymentFeeLabel={paiement ? `Frais ${PAYMENT_LABELS[paiement]}` : undefined}
-          // En dirhams (clients du Maroc), aucun montant en francs CFA n'est affiché.
-          payNote={currency === "EUR" ? `Montant payé en francs CFA : ${formatMoney(total)}` : null}
+          // Commande dans la devise du client : aucun montant en francs CFA quand il paie en DH ou en €.
+          payNote={null}
         />
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 import { useCartStore } from "@/store/useCartStore";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useShopPrices } from "@/store/useCurrencyStore";
 
 export default function CheckoutSummary({
   discount,
@@ -19,15 +19,17 @@ export default function CheckoutSummary({
   /** Ce qui s'affiche à la place du prix quand la livraison n'est pas encaissée. */
   livraisonNote?: string;
   total: number;
-  /** Rappel du montant réellement payé en FCFA quand l'affichage est dans une autre devise. */
+  /** Rappel sous le total (ex. montant payé chez PayPal). */
   payNote?: string | null;
   /** Frais du moyen de paiement choisi (PayPal), compris dans le total. */
   paymentFee?: number;
   paymentFeeLabel?: string;
 }) {
-  const formatPrice = usePrice();
+  // Montants reçus déjà dans la devise du client (commande passée et payée dans cette devise).
+  const shop = useShopPrices();
+  const formatPrice = shop.format;
   const items = useCartStore((s) => s.items);
-  const subtotal = useCartStore((s) => s.subtotal());
+  const subtotal = shop.subtotal(items);
 
   return (
     <div className="lg:col-span-1">
@@ -37,7 +39,7 @@ export default function CheckoutSummary({
           {items.map((it) => (
             <div key={it.key} className="flex justify-between text-[0.82rem]">
               <span className="text-stone-600">{it.name} × {it.quantity}</span>
-              <span className="font-medium">{formatPrice(it.price * it.quantity)}</span>
+              <span className="font-medium">{formatPrice(shop.unit(it) * it.quantity)}</span>
             </div>
           ))}
         </div>

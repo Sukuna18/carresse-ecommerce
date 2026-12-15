@@ -7,14 +7,22 @@
 import { prisma } from "@/lib/prisma";
 import { PAYMENT_LABELS } from "@/lib/payments";
 import { paymentFeeFor, type PaymentFeeSettings } from "@/lib/payment-fees";
+import { formatAmount, orderCurrency, roundAmount } from "@/lib/currency";
 
-type SwitchableOrder = { id: number; paiement: string; paymentFee: unknown; total: unknown };
+type SwitchableOrder = { id: number; paiement: string; paymentFee: unknown; total: unknown; currency?: string | null; xofRate?: unknown };
+
+/** Commande en euros ou en dirhams : seuls PayPal (payé en euros) et le paiement à la livraison. */
+export const FOREIGN_CURRENCY_METHODS = "Cette commande est en euros ou en dirhams : payez-la par PayPal ou à la livraison.";
+export function methodAllowedFor(order: { currency?: string | null }, method: string) {
+  return orderCurrency(order) === "XOF" || method === "paypal" || method === "cash";
+}
 
 /** Nouveau total et nouveaux frais si la commande est payée avec `to` (sans rien écrire). */
 export function totalsFor(order: SwitchableOrder, to: string, settings: PaymentFeeSettings) {
-  const base = Number(order.total) - (Number(order.paymentFee) || 0);
-  const paymentFee = paymentFeeFor(settings, to, base);
-  return { base, paymentFee, total: base + paymentFee };
+  const currency = orderCurrency(order);
+  const base = roundAmount(Number(order.total) - (Number(order.paymentFee) || 0), currency);
+  const paymentFee = paymentFeeFor(settings, to, base, currency, Number(order.xofRate) || 0);
+  return { base, paymentFee, total: roundAmount(base + paymentFee, currency) };
 }
 
 /**
@@ -22,6 +30,7 @@ export function totalsFor(order: SwitchableOrder, to: string, settings: PaymentF
  * commande a changé entre-temps (payée, reçu envoyé, autre changement) : rien n'est modifié.
  */
 export async function switchPaymentMethod(order: SwitchableOrder, to: string, settings: PaymentFeeSettings) {
+  if (!methodAllowedFor(order, to)) return null;
   const next = totalsFor(order, to, settings);
   if (order.paiement === to && next.paymentFee === (Number(order.paymentFee) || 0)) return { total: Number(order.total), paymentFee: next.paymentFee };
   const updated = await prisma.order.updateMany({
@@ -43,7 +52,7 @@ export async function switchPaymentMethod(order: SwitchableOrder, to: string, se
         entite: "Order",
         entiteId: order.id,
         details: `Mode de paiement changé : ${PAYMENT_LABELS[order.paiement] ?? order.paiement} → ${PAYMENT_LABELS[to] ?? to}${
-          next.paymentFee !== (Number(order.paymentFee) || 0) ? ` (total ${new Intl.NumberFormat("fr-FR").format(next.total)} FCFA)` : ""
+          next.paymentFee !== (Number(order.paymentFee) || 0) ? ` (total ${formatAmount(next.total, orderCurrency(order))})` : ""
         }`,
       },
     });

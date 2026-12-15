@@ -73,6 +73,9 @@ model Product {
   description String
   price       Decimal  @db.Decimal(10, 2)
   compareAt   Decimal? @db.Decimal(10, 2)
+  /// Prix en dirhams et en euros saisis par la boutique (vides : calculés depuis le FCFA).
+  priceMad    Decimal? @db.Decimal(10, 2)
+  priceEur    Decimal? @db.Decimal(10, 2)
   badge       String?
   image       String
   images      String[]
@@ -273,6 +276,11 @@ model Order {
   deliveryPaid   Boolean      @default(false)
   deliveryPaidAt DateTime?
   deliveryAmount Int?
+  /// Devise de la commande ("XOF", "EUR", "MAD") : tous ses montants (articles, livraison, remise,
+  /// frais, total) sont dans cette devise.
+  currency       String       @default("XOF")
+  /// FCFA pour 1 unité de la devise, au jour de la commande (ventes ramenées en FCFA).
+  xofRate        Decimal      @default(1) @db.Decimal(12, 4)
   subtotal       Decimal      @db.Decimal(10, 2)
   discount       Decimal      @default(0) @db.Decimal(10, 2)
   total          Decimal      @db.Decimal(10, 2)

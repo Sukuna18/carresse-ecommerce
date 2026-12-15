@@ -5,6 +5,7 @@ import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { SHIPPING_LABELS } from "@/lib/shipping";
 import { courierChoice, deliveryOffSiteNote } from "@/lib/delivery";
 import { gpSummary } from "@/lib/gp";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { orderLabel } from "@/lib/order-label";
 
 type ConfirmationOrder = {
@@ -22,11 +23,10 @@ type ConfirmationOrder = {
   /** Frais de livraison encaissés (0 : livraison réglée à part sur WhatsApp). */
   shipping?: unknown;
   items: { productName: string; quantity: number; price: unknown }[];
+  /** Devise de la commande (anciennes commandes : FCFA). */
+  currency?: string | null;
 };
 
-function money(value: unknown) {
-  return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0))} FCFA`;
-}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -39,6 +39,7 @@ function escapeHtml(value: string) {
 export async function sendOrderConfirmationEmail(order: ConfirmationOrder, trackUrl: string) {
   try {
     if (!emailConfigured() || !order.email) return;
+    const money = (value: unknown) => formatAmount(Number(value) || 0, orderCurrency(order));
     const wave = isManualMethod(order.paiement);
     const label = PAYMENT_LABELS[order.paiement] ?? order.paiement;
     const button = wave ? `📷 Payer et envoyer la capture ${label}` : "Suivre ma commande";

@@ -4,6 +4,7 @@ import { fr } from "date-fns/locale";
 import { fullAddress, type Order } from "./order-shared";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { formatMoney } from "@/lib/money";
+import { orderCurrency } from "@/lib/currency";
 import { orderLabel } from "@/lib/order-label";
 
 function escapeHtml(value: string) {
@@ -16,7 +17,7 @@ const MAX_ITEMS = 5;
 function paymentBlock(order: Order) {
   if (order.paymentStatus === "paid") return `<div class="pay paid">PAYÉ</div>`;
   if (order.paiement === "cash") {
-    return `<div class="pay cash"><span>À ENCAISSER</span><strong>${escapeHtml(formatMoney(order.total))}</strong></div>`;
+    return `<div class="pay cash"><span>À ENCAISSER</span><strong>${escapeHtml(formatMoney(order.total, orderCurrency(order)))}</strong></div>`;
   }
   return `<div class="pay due">NON PAYÉ</div>`;
 }

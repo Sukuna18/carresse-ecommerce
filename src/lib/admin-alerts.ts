@@ -1,3 +1,4 @@
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import { PAYMENT_LABELS } from "@/lib/payments";
 /**
  * Alertes pour la boutique, comme les notifications « nouvelle commande » de
@@ -22,8 +23,9 @@ type AdminAlert = {
   tag: string;
 };
 
-function fcfa(value: unknown) {
-  return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0)).replace(/[  ]/g, " ")} FCFA`;
+/** Montant de la commande dans sa devise (anciennes commandes : FCFA). */
+function amountOf(order: { total: unknown; currency?: string | null }) {
+  return formatAmount(Number(order.total) || 0, orderCurrency(order)).replace(/[\u00a0\u202f]/g, " ");
 }
 
 function escapeHtml(value: string) {
@@ -70,21 +72,21 @@ export async function notifyAdmins(alert: AdminAlert): Promise<PushReport | null
 }
 
 /** 🛍️ Nouvelle commande. */
-export function alertNewOrder(order: { id: number; reference: string; number?: number | null; total: unknown; prenom: string; ville: string }) {
+export function alertNewOrder(order: { id: number; reference: string; number?: number | null; total: unknown; currency?: string | null; prenom: string; ville: string }) {
   return notifyAdmins({
     title: `🛍️ Nouvelle commande ${orderLabel(order)}`,
-    body: `${fcfa(order.total)} · ${order.prenom} · ${order.ville}`,
+    body: `${amountOf(order)} · ${order.prenom} · ${order.ville}`,
     url: `/admin/commandes/${order.id}`,
     tag: `order-${order.id}`,
   });
 }
 
 /** 🧾 Le client a envoyé le reçu (Wave, Orange Money) : à vérifier, puis marquer payée. */
-export function alertPaymentProof(order: { id: number; reference: string; number?: number | null; total: unknown; prenom: string; paiement: string }) {
+export function alertPaymentProof(order: { id: number; reference: string; number?: number | null; total: unknown; currency?: string | null; prenom: string; paiement: string }) {
   const label = PAYMENT_LABELS[order.paiement] ?? order.paiement;
   return notifyAdmins({
     title: `🧾 Preuve de paiement ${label} · ${orderLabel(order)}`,
-    body: `${fcfa(order.total)} · ${order.prenom} · à vérifier dans ${label}`,
+    body: `${amountOf(order)} · ${order.prenom} · à vérifier dans ${label}`,
     url: `/admin/commandes/${order.id}`,
     tag: `order-${order.id}`,
   });

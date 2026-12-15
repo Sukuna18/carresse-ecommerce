@@ -1,6 +1,6 @@
 "use client";
 import { BRAND } from "@/config/brand";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useShopPrices } from "@/store/useCurrencyStore";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -69,7 +69,7 @@ export default function ShopHeader() {
   const collections = (colData?.results ?? []).filter((c) => c.productCount > 0);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const formatPrice = usePrice();
+  const shop = useShopPrices();
 
   useEffect(() => {
     hydrate();
@@ -163,7 +163,7 @@ export default function ShopHeader() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-shop-ink">{lastAdded.name}</p>
                       <p className="mt-0.5 text-xs text-shop-muted">Qté : {lastAdded.quantity}</p>
-                      <p className="mt-1 text-sm font-bold text-shop-ink">{formatPrice(lastAdded.price * lastAdded.quantity)}</p>
+                      <p className="mt-1 text-sm font-bold text-shop-ink">{shop.format(shop.unit(lastAdded) * lastAdded.quantity)}</p>
                     </div>
                     <button onClick={hidePreview} className="text-shop-muted hover:text-shop-ink" aria-label="Fermer">
                       <X size={16} />

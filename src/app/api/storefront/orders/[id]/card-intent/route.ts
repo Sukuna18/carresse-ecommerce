@@ -4,7 +4,7 @@ import { getCustomer } from "@/lib/customer-auth";
 import { verifyOrderToken } from "@/lib/invoice-link";
 import { getShopSettings } from "@/lib/shop-settings";
 import { STRIPE_CURRENCY, stripe, stripeAmount } from "@/lib/stripe";
-import { switchPaymentMethod, totalsFor } from "@/lib/payment-switch";
+import { FOREIGN_CURRENCY_METHODS, methodAllowedFor, switchPaymentMethod, totalsFor } from "@/lib/payment-switch";
 import { orderLabel } from "@/lib/order-label";
 
 const REUSABLE = new Set(["requires_payment_method", "requires_confirmation", "requires_action"]);
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const order = await prisma.order.findUnique({
     where: { reference },
-    select: { id: true, reference: true, number: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true, paymentFee: true, paymentDeclaredAt: true },
+    select: { id: true, reference: true, number: true, customerId: true, email: true, total: true, status: true, paiement: true, paymentStatus: true, paymentRef: true, paymentFee: true, paymentDeclaredAt: true, currency: true, xofRate: true },
   });
   if (!order) return notFound();
   const customer = await getCustomer(req);
@@ -39,6 +39,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (order.paymentDeclaredAt) {
     return NextResponse.json({ message: "Un reçu de paiement est déjà en cours de vérification pour cette commande." }, { status: 409 });
   }
+
+  // La carte encaisse en FCFA : pas pour une commande en euros ou en dirhams.
+  if (!methodAllowedFor(order, "card")) return NextResponse.json({ message: FOREIGN_CURRENCY_METHODS }, { status: 409 });
 
   const settings = await getShopSettings();
   // Le montant vient de la commande enregistrée (prix et transport recalculés par le serveur) ;

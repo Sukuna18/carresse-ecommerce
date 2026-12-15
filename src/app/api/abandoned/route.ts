@@ -1,3 +1,4 @@
+import { toXof } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import { siteOrigin } from "@/lib/site";
 import { prisma } from "@/lib/prisma";
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
   const recoveredOrders = recovered.length
     ? await prisma.order.findMany({
         where: { id: { in: recovered.map((row) => row.orderId!) }, status: { not: "CANCELLED" } },
-        select: { total: true },
+        select: { total: true, xofRate: true },
       })
     : [];
 
@@ -113,7 +114,7 @@ export async function GET(req: NextRequest) {
       carts: carts.length,
       unpaid: unpaid.length,
       recovered: recoveredOrders.length,
-      recoveredRevenue: recoveredOrders.reduce((sum, order) => sum + Number(order.total), 0),
+      recoveredRevenue: recoveredOrders.reduce((sum, order) => sum + toXof(order.total, order.xofRate), 0),
     },
   });
 }

@@ -1,6 +1,8 @@
 /**
- * Affichage des prix dans la devise du visiteur. Les prix restent stockés et
- * payés en FCFA (Wave) : la conversion n'est qu'indicative.
+ * Devises de Caresse : FCFA, euro et dirham. Chaque produit a son prix en FCFA et, s'il est saisi,
+ * son prix en dirhams et en euros (sinon calculé depuis le FCFA, arrondi à l'unité). Une commande
+ * est passée, enregistrée et payée dans la devise du client (`Order.currency`) ; `Order.xofRate`
+ * garde le taux du jour pour ramener les ventes en FCFA (tableau de bord, clients).
  */
 export type Currency = "XOF" | "EUR" | "MAD";
 export const CURRENCIES: Currency[] = ["XOF", "EUR", "MAD"];
@@ -52,4 +54,73 @@ export function formatIn(valueXof: number | string | null | undefined, currency:
   if (currency === "EUR") return eur.format(v / XOF_PER_EUR);
   if (currency === "MAD" && madRate > 0) return `${mad.format(v / madRate)} DH`;
   return `${fcfa.format(Math.round(v))} FCFA`;
+}
+
+/** Taux pour ramener un montant de cette devise en FCFA (`madRate` : FCFA pour 1 dirham). */
+export function xofRateFor(currency: Currency, madRate: number) {
+  if (currency === "EUR") return XOF_PER_EUR;
+  if (currency === "MAD") return madRate > 0 ? madRate : 1;
+  return 1;
+}
+
+/** Arrondi d'un montant : FCFA à l'unité, euro et dirham au centime. */
+export function roundAmount(value: number, currency: Currency) {
+  if (!Number.isFinite(value)) return 0;
+  return currency === "XOF" ? Math.round(value) : Math.round(value * 100) / 100;
+}
+
+/** Montant en FCFA (frais de zone, code promo fixe, frais PayPal…) converti dans la devise. */
+export function fromXof(valueXof: number, currency: Currency, madRate: number) {
+  return roundAmount(Number(valueXof) / xofRateFor(currency, madRate), currency);
+}
+
+/** Montant d'une devise ramené en FCFA (statistiques). */
+export function toXof(value: unknown, rate: unknown) {
+  return Math.round(Number(value ?? 0) * (Number(rate ?? 1) || 1));
+}
+
+export type PricedProduct = {
+  price: number | string | { toString(): string };
+  compareAt?: number | string | { toString(): string } | null;
+  priceMad?: number | string | { toString(): string } | null;
+  priceEur?: number | string | { toString(): string } | null;
+};
+
+const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
+
+/**
+ * Prix d'un produit dans une devise : celui saisi par la boutique, sinon converti depuis le FCFA
+ * et arrondi à l'unité (2 800 DH plutôt que 2 800,66 DH). Le prix barré garde la même remise.
+ */
+export function productPriceIn(product: PricedProduct, currency: Currency, madRate: number) {
+  const xof = num(product.price) ?? 0;
+  const compareXof = num(product.compareAt);
+  if (currency === "XOF") return { price: Math.round(xof), compareAt: compareXof != null ? Math.round(compareXof) : null };
+  const own = num(currency === "MAD" ? product.priceMad : product.priceEur);
+  const price = own != null && own > 0 ? roundAmount(own, currency) : Math.round(xof / xofRateFor(currency, madRate));
+  const compareAt = compareXof != null && xof > 0 ? Math.round((compareXof * price) / xof) : null;
+  return { price, compareAt };
+}
+
+const amountFormat = (decimals: boolean) =>
+  new Intl.NumberFormat("fr-FR", { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 });
+
+/** Montant déjà exprimé dans sa devise : « 170 000 FCFA », « 2 800 DH », « 259 € » (centimes si besoin). */
+export function formatAmount(value: number | string | null | undefined, currency: Currency = "XOF") {
+  const n = Number(value ?? 0);
+  const v = Number.isFinite(n) ? n : 0;
+  if (currency === "XOF") return `${fcfa.format(Math.round(v))} FCFA`;
+  const text = amountFormat(Math.round(v * 100) % 100 !== 0).format(v);
+  return currency === "EUR" ? `${text} €` : `${text} DH`;
+}
+
+/** Devise d'une commande (anciennes commandes : FCFA). */
+export function orderCurrency(order: { currency?: string | null }): Currency {
+  return isCurrency(order.currency) ? order.currency : "XOF";
+}
+
+/** Prix facultatif saisi dans l'admin (DH, €) : nombre positif à 2 décimales, sinon vide. */
+export function optionalPrice(value: unknown) {
+  const n = Number(value);
+  return value == null || value === "" || !Number.isFinite(n) || n <= 0 ? null : Math.round(n * 100) / 100;
 }

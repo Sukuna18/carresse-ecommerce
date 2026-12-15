@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "nextjs-toploader/app";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, ChevronDown, ImagePlus, Loader2, Plus, Star, Trash2, X } from "lucide-react";
-import { useFetch, useMutationApi, invalidateStorefront } from "@/hooks/useApi";
+import { useFetch, useFetchOne, useMutationApi, invalidateStorefront } from "@/hooks/useApi";
+import { productPriceIn } from "@/lib/currency";
 import { toastMessage } from "@/utils/helper";
 import { PRODUCT_CATEGORIES } from "@/common/constants";
 import { productSchema } from "@/validations/adminSchema";
@@ -71,6 +72,9 @@ type Draft = {
   badge: string;
   price: string;
   compareAt: string;
+  /** Prix en dirhams et en euros (vides : calculés depuis le FCFA). */
+  priceMad: string;
+  priceEur: string;
   image: string;
   images: string[];
   category: string;
@@ -140,6 +144,8 @@ function toDraft(product?: Product): Draft {
     badge: product?.badge ?? "",
     price: product ? String(Number(product.price ?? 0)) : "",
     compareAt: product?.compareAt ? String(Number(product.compareAt)) : "",
+    priceMad: product?.priceMad ? String(Number(product.priceMad)) : "",
+    priceEur: product?.priceEur ? String(Number(product.priceEur)) : "",
     image: product?.image ?? "",
     images: product?.images ?? [],
     category: product?.category ?? "Autre",
@@ -196,6 +202,8 @@ function toPayload(draft: Draft) {
     description: draft.description.trim(),
     price: draft.price === "" ? 0 : Number(draft.price),
     compareAt: draft.compareAt === "" ? null : Number(draft.compareAt),
+    priceMad: draft.priceMad === "" ? null : Number(draft.priceMad),
+    priceEur: draft.priceEur === "" ? null : Number(draft.priceEur),
     badge: draft.badge.trim(),
     image: draft.image.trim(),
     images: draft.images,
@@ -323,6 +331,9 @@ export function ProductForm({ product }: { product?: Product }) {
   /* API */
 
   const { data: collectionsData } = useFetch<CollectionLite>("collections", "/collections");
+  // Taux du dirham (Réglages) : prix en DH calculé, montré quand le champ est vide.
+  const { data: settingsData } = useFetchOne<{ madRate?: number }>("shop-settings", "/settings");
+  const madRate = Number(settingsData?.madRate) || 60.7;
   const collections = collectionsData?.results ?? [];
 
   const { mutateAsync: uploadFile } = useMutationApi<{ url: string }, FormData>("/upload", "POST");
@@ -680,6 +691,32 @@ export function ProductForm({ product }: { product?: Product }) {
                     />
                   </Field>
                 </div>
+                {BRAND.modules.currencySwitcher ? (
+                  <div className="mt-4 border-t border-[#F1ECE8] pt-4">
+                    <p className="text-[0.84rem] font-bold text-[#44403C]">Prix pour le Maroc et l&apos;Europe</p>
+                    <p className="mt-1 text-[0.78rem] text-[#78716C]">
+                      Laisser vide : le prix est calculé depuis le FCFA (arrondi). Le client commande et paie dans cette devise.
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <Field label="Prix en dirhams (DH)">
+                        <TextInput
+                          inputMode="decimal"
+                          value={draft.priceMad}
+                          onChange={(event) => update({ priceMad: cleanAmount(event.target.value) })}
+                          placeholder={draft.price ? `Calculé : ${productPriceIn({ price: draft.price }, "MAD", madRate).price} DH` : "Ex. 250"}
+                        />
+                      </Field>
+                      <Field label="Prix en euros (€)">
+                        <TextInput
+                          inputMode="decimal"
+                          value={draft.priceEur}
+                          onChange={(event) => update({ priceEur: cleanAmount(event.target.value) })}
+                          placeholder={draft.price ? `Calculé : ${productPriceIn({ price: draft.price }, "EUR", madRate).price} €` : "Ex. 25"}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ) : null}
               </Section>
             </div>
 

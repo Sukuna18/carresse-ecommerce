@@ -1,12 +1,11 @@
 /**
- * Devise de la boutique : franc CFA (XOF), sans décimales.
- * Tous les montants affichés passent par `formatMoney`.
+ * Montants : en FCFA par défaut ; une commande en euros ou en dirhams passe sa devise
+ * (`formatMoney(order.total, orderCurrency(order))`).
  */
+import { formatAmount, type Currency } from "@/lib/currency";
+
 export const CURRENCY_LABEL = "FCFA";
 
-const numberFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-
-export function formatMoney(value: number | string | null | undefined): string {
-  const n = Number(value ?? 0);
-  return `${numberFormat.format(Number.isFinite(n) ? Math.round(n) : 0)} ${CURRENCY_LABEL}`;
+export function formatMoney(value: number | string | null | undefined, currency: Currency = "XOF"): string {
+  return formatAmount(value, currency);
 }

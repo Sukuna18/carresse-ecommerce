@@ -9,7 +9,10 @@ export interface CartItem {
   name: string;
   subtitle: string;
   image: string;
+  /** Prix en FCFA, et prix saisis en dirhams / euros (vides : calculés). */
   price: number;
+  priceMad?: number | null;
+  priceEur?: number | null;
   quantity: number;
   selectedOptions: Record<string, string>;
 }
@@ -18,6 +21,8 @@ interface LastAdded {
   name: string;
   image: string;
   price: number;
+  priceMad?: number | null;
+  priceEur?: number | null;
   quantity: number;
 }
 
@@ -35,6 +40,7 @@ interface CartState {
   replaceItems: (items: Omit<CartItem, "key">[]) => void;
   hidePreview: () => void;
   count: () => number;
+  /** Sous-total en FCFA (paniers abandonnés). L'affichage passe par useShopPrices(). */
   subtotal: () => number;
 }
 
@@ -78,6 +84,8 @@ export const useCartStore = create<CartState>()(
             name: item.name,
             image: item.image,
             price: item.price,
+            priceMad: item.priceMad ?? null,
+            priceEur: item.priceEur ?? null,
             quantity: item.quantity,
           },
           showPreview: true,

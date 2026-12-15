@@ -23,6 +23,7 @@ import {
 import { useFetch, useMutationApi } from "@/hooks/useApi";
 import { toastMessage } from "@/utils/helper";
 import { cn } from "@/lib/utils";
+import { formatAmount, orderCurrency, toXof } from "@/lib/currency";
 import { AdminPage, Badge, Btn, BtnLink, Checkbox, Empty, FilterChips, Loading, Panel, SearchField, money } from "@/common/components/admin/kit";
 import { isOrderAlert, ORDER_ALERT_ICONS, ORDER_ALERT_LABELS } from "@/lib/delivery-alerts";
 import {
@@ -156,7 +157,8 @@ export default function AdminCommandes() {
   // App installée sur iPhone : le PDF des étiquettes se prépare dès l'ouverture des actions,
   // pour que le partage iOS (« Imprimer ») s'ouvre directement depuis l'appui.
   const labelPdf = useLabelPdf(actionsOpen && selectedOrders.length > 0 ? selectedOrders.map((order) => order.id) : null);
-  const toCollect = selectedOrders.reduce((sum, order) => sum + (order.paymentStatus === "paid" || order.status === "CANCELLED" ? 0 : Number(order.total)), 0);
+  // Somme à encaisser ramenée en FCFA (commandes en DH ou en € au taux du jour de la commande).
+  const toCollect = selectedOrders.reduce((sum, order) => sum + (order.paymentStatus === "paid" || order.status === "CANCELLED" ? 0 : toXof(order.total, order.xofRate)), 0);
 
   function toggle(id: number) {
     setSelectedIds((current) => {
@@ -290,7 +292,7 @@ export default function AdminCommandes() {
                             <span className="truncate font-[family-name:var(--font-display)] text-[1.02rem] font-semibold text-[#1C1917]">
                               {orderLabel(order)}
                             </span>
-                            <span className="shrink-0 text-[1.02rem] font-extrabold text-[#1C1917]">{money(order.total)}</span>
+                            <span className="shrink-0 text-[1.02rem] font-extrabold text-[#1C1917]">{formatAmount(order.total, orderCurrency(order))}</span>
                           </span>
                           <span className="truncate text-[0.82rem] text-[#57534E]">
                             {[`${order.prenom} ${order.nom}`.trim(), `${units} article${units > 1 ? "s" : ""}`, format(new Date(order.createdAt), "HH:mm"), order.ville]

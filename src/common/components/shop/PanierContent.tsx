@@ -1,18 +1,18 @@
 "use client";
-import { usePrice } from "@/store/useCurrencyStore";
+import { useShopPrices } from "@/store/useCurrencyStore";
 import Image from "next/image";
 import Link from "next/link";
 import { useCartStore } from "@/store/useCartStore";
 import { useStorefrontSettings } from "./CurrencySwitcher";
 
 export default function PanierContent() {
-  const formatPrice = usePrice();
+  const shop = useShopPrices();
   const deliveryMode = useStorefrontSettings()?.deliveryMode;
   const items = useCartStore((s) => s.items);
   const cartHydrated = useCartStore((s) => s.hydrated);
   const changeQuantity = useCartStore((s) => s.changeQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
-  const subtotal = useCartStore((s) => s.subtotal());
+  const subtotal = shop.subtotal(items);
 
   // Panier pas encore relu depuis l'appareil : rien à afficher (évite un « panier vide » furtif).
   if (!cartHydrated) return <div className="min-h-[60vh]" />;
@@ -59,7 +59,7 @@ export default function PanierContent() {
                     ))}
                   </div>
                 )}
-                <p className="mt-2 text-[0.9rem] font-semibold text-shop-ink">{formatPrice(it.price * it.quantity)}</p>
+                <p className="mt-2 text-[0.9rem] font-semibold text-shop-ink">{shop.format(shop.unit(it) * it.quantity)}</p>
                 <div className="mt-3 flex items-center gap-3">
                   <div className="flex items-center border border-shop-line">
                     <button onClick={() => changeQuantity(it.key, -1)} className="px-3 py-1.5 text-sm text-shop-muted hover:text-shop-ink">−</button>
@@ -78,7 +78,7 @@ export default function PanierContent() {
             <h2 className="mb-5 text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-shop-ink">Récapitulatif</h2>
             <div className="flex justify-between py-2 text-sm">
               <span className="text-shop-muted">Sous-total</span>
-              <span className="font-medium">{formatPrice(subtotal)}</span>
+              <span className="font-medium">{shop.format(subtotal)}</span>
             </div>
             <div className="flex justify-between py-2 text-sm">
               <span className="text-shop-muted">Livraison</span>
@@ -86,7 +86,7 @@ export default function PanierContent() {
             </div>
             <div className="mt-4 flex justify-between border-t border-shop-line pt-4">
               <span className="font-medium text-shop-ink">Total</span>
-              <span className="font-display font-extrabold tracking-tight text-[1.4rem] text-shop-ink">{formatPrice(subtotal)}</span>
+              <span className="font-display font-extrabold tracking-tight text-[1.4rem] text-shop-ink">{shop.format(subtotal)}</span>
             </div>
             <Link href="/checkout" className="mt-6 block rounded-full bg-shop-ink py-4 text-center text-[0.65rem] font-bold uppercase tracking-[0.1em] text-white transition-colors hover:bg-shop-accent">
               Passer commande

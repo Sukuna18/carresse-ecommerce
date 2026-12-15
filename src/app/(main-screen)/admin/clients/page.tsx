@@ -1,4 +1,5 @@
 "use client";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -51,6 +52,7 @@ type Client = {
     reference: string;
     number?: number | null;
     total: number;
+    currency?: string | null;
     status: OrderStatus;
     paymentStatus: string;
     createdAt: string;
@@ -333,7 +335,7 @@ export default function AdminClients() {
                               <span className="font-mono">{orderLabel(order)}</span>
                             </span>
                           </span>
-                          <span className="text-[0.9rem] font-bold text-[#1C1917]">{money(order.total)}</span>
+                          <span className="text-[0.9rem] font-bold text-[#1C1917]">{formatAmount(order.total, orderCurrency(order))}</span>
                           <ChevronRight className="h-4 w-4 text-[#A8A29E]" />
                         </Link>
                       </li>

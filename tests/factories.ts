@@ -49,6 +49,7 @@ type SettingsInput = Partial<{
   paypalFeePercent: number;
   paypalFeeFixed: number;
   cashOnDelivery: boolean;
+  madRate: number;
 }>;
 export async function setShopSettings(data: SettingsInput = {}) {
   const defaults = {

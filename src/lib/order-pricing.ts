@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getShopSettings } from "@/lib/shop-settings";
 import { totalWeightKg } from "@/lib/shipping";
 import { BRAND } from "@/config/brand";
+import { productPriceIn, roundAmount, type Currency } from "@/lib/currency";
 
 export class OrderError extends Error {
   constructor(
@@ -27,14 +28,19 @@ export function makeOrderReference() {
   return `CMD-${date}-${random}`;
 }
 
-/** Lignes de commande, sous-total et poids facturé (lève OrderError si un article ne va pas). */
-export async function priceOrderItems(items: OrderItemInput[]) {
+/**
+ * Lignes de commande, sous-total et poids facturé (lève OrderError si un article ne va pas), dans la
+ * devise de la commande : prix saisi en DH / € par la boutique, sinon converti depuis le FCFA.
+ */
+export async function priceOrderItems(items: OrderItemInput[], currency: Currency = "XOF") {
   const ids = [...new Set(items.map((it) => it.productId))];
   const products = await prisma.product.findMany({
     where: { id: { in: ids }, disabled: false },
     include: { options: { include: { values: true } } },
   });
   const byId = new Map(products.map((p) => [p.id, p]));
+  const settings = await getShopSettings();
+  const madRate = Number(settings.madRate) || 0;
 
   const lines = items.map((it) => {
     const product = byId.get(it.productId);
@@ -56,14 +62,13 @@ export async function priceOrderItems(items: OrderItemInput[]) {
       productId: product.id,
       productName: product.name,
       productImage: image,
-      price: Number(product.price),
+      price: productPriceIn(product, currency, madRate).price,
       quantity: it.quantity,
       selectedOptions: it.selectedOptions,
     };
   });
 
-  const subtotal = Math.round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0));
-  const settings = await getShopSettings();
+  const subtotal = roundAmount(lines.reduce((sum, l) => sum + l.price * l.quantity, 0), currency);
   // Poids du colis : transport au kilo et préparation des lots (module import).
   const shippingWeight = BRAND.modules.importLogistics
     ? totalWeightKg(

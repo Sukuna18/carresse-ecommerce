@@ -5,7 +5,7 @@ import CardPayment from "./CardPayment";
 import { SHIPPING_LABELS, formatWeight } from "@/lib/shipping";
 import { courierChoice, deliveryOffSiteNote, deliveryPriceNote } from "@/lib/delivery";
 import { gpSummary } from "@/lib/gp";
-import { useOrderPrice } from "@/store/useCurrencyStore";
+import { formatAmount, orderCurrency, roundAmount } from "@/lib/currency";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { rememberOrder } from "@/lib/my-orders";
 import { useFetch } from "@/hooks/useApi";
 import { PayAction, ProofForm } from "./ManualPayment";
 import { useStorefrontSettings } from "./CurrencySwitcher";
-import { MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod, type PaymentMethod } from "@/lib/payments";
+import { methodsForCurrency, MANUAL_THEME, PAYMENT_LABELS, isManualMethod, type ManualMethod, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor } from "@/lib/payment-fees";
 import { ContentLoader } from "@/common/components/ui/content-loader";
 import OrderStatusSteps, { type TrackedLot } from "./OrderStatusSteps";
@@ -77,6 +77,9 @@ interface Order {
   ville: string;
   country: string;
   livraison: string;
+  /** Devise de la commande (FCFA par défaut). */
+  currency?: string | null;
+  xofRate?: string | number | null;
   /** Envoi par GP : son GP (« own ») ou un GP trouvé par la boutique (« shop »). */
   gpMode?: string | null;
   gpPhone?: string | null;
@@ -101,8 +104,11 @@ interface Order {
   items: OrderItem[];
 }
 
-export function OrderItemsList({ items }: { items: OrderItem[] }) {
-  const formatPrice = useOrderPrice();
+/** Montants d'une commande : toujours dans sa devise (FCFA, € ou DH), celle du paiement. */
+const amountIn = (currency?: string | null) => (value: number | string) => formatAmount(value, orderCurrency({ currency }));
+
+export function OrderItemsList({ items, currency }: { items: OrderItem[]; currency?: string | null }) {
+  const formatPrice = amountIn(currency);
   return (
     <ul className="divide-y divide-shop-line">
       {items.map((it) => (
@@ -130,7 +136,9 @@ export function OrderTotals({
   livraison,
   shippingWeight,
   deliveryPaid,
+  currency,
 }: {
+  currency?: string | null;
   subtotal: string;
   discount: string;
   total: string;
@@ -142,7 +150,7 @@ export function OrderTotals({
   /** Livraison réglée sur WhatsApp et marquée payée par la boutique. */
   deliveryPaid?: boolean;
 }) {
-  const formatPrice = useOrderPrice();
+  const formatPrice = amountIn(currency);
   // Transport = total − (sous-total − remise) : marche aussi pour les anciennes commandes.
   const fee = Number(paymentFee) || 0;
   const shipping = Number(total) - fee - Number(subtotal) + Number(discount);
@@ -229,7 +237,7 @@ export default function OrderTrackingContent({
   const order = data?.results[0]?.order;
   const queryClient = useQueryClient();
   const settings = useStorefrontSettings();
-  const formatPrice = useOrderPrice();
+  const formatPrice = amountIn(order?.currency);
   // Moyen choisi sur cette page (comme nadirbeauty) : une commande pas encore payée peut être
   // payée autrement. Le serveur change le moyen (et les frais PayPal) au moment du paiement.
   const [payWith, setPayWith] = useState<PaymentMethod | null>(null);
@@ -238,7 +246,7 @@ export default function OrderTrackingContent({
   // et rejoindra le compte si le client se connecte ou en crée un.
   useEffect(() => {
     if (!order || !token || order.access !== "full") return;
-    rememberOrder({ reference: order.reference, number: order.number, token, total: Number(order.total), createdAt: order.createdAt });
+    rememberOrder({ reference: order.reference, number: order.number, token, total: Number(order.total), currency: order.currency, createdAt: order.createdAt });
   }, [order, token]);
 
   if (isLoading || !order) return <ContentLoader />;
@@ -248,12 +256,16 @@ export default function OrderTrackingContent({
   // Paiement encore à faire, sans reçu en attente de vérification : le moyen peut changer.
   // Un reçu déjà envoyé (même signalé « paiement non reçu ») : on renvoie un reçu du même moyen, sans changer.
   const canSwitch = order.access === "full" && order.status !== "CANCELLED" && order.status !== "DELIVERED" && order.paymentStatus !== "paid" && !order.paymentDeclaredAt;
-  const available = settings?.paymentMethods ?? [];
+  // En euros ou en dirhams : PayPal et paiement à la livraison seulement (Wave, OM, carte : FCFA).
+  const available = methodsForCurrency(settings?.paymentMethods ?? [], orderCurrency(order));
   const method: string = canSwitch && payWith ? payWith : order.paiement;
   // Total avec ce moyen : même calcul que le serveur (frais PayPal ajoutés ou retirés).
   const base = Number(order.total) - (Number(order.paymentFee) || 0);
   const fees = { paypalFeePercent: settings?.paypalFeePercent ?? 0, paypalFeeFixed: settings?.paypalFeeFixed ?? 0 };
-  const amount = method === order.paiement ? Number(order.total) : base + paymentFeeFor(fees, method, base);
+  const amount =
+    method === order.paiement
+      ? Number(order.total)
+      : roundAmount(base + paymentFeeFor(fees, method, base, orderCurrency(order), Number(order.xofRate) || 0), orderCurrency(order));
   const shown = method === order.paiement ? order : { ...order, paiement: method, total: String(amount), paymentFee: String(amount - base) };
   const manualPending =
     isManualMethod(method) && order.paymentStatus !== "paid" && !proofPending(order) && order.status !== "CANCELLED";
@@ -336,7 +348,7 @@ export default function OrderTrackingContent({
         <section id="paiement" className="mb-6 scroll-mt-28 rounded-2xl bg-white p-5 ring-2 ring-shop-ink/15 sm:p-6">
           <h2 className="mb-3 text-base font-bold text-shop-ink">Paiement PayPal</h2>
           {amountNote}
-          <PayPalButton reference={order.reference} token={token} total={amount} cancelled={paypalCancelled && order.paiement === "paypal"} />
+          <PayPalButton reference={order.reference} token={token} total={amount} currency={order.currency} xofRate={Number(order.xofRate) || 1} cancelled={paypalCancelled && order.paiement === "paypal"} />
           {switchBlock}
         </section>
       ) : null}
@@ -381,7 +393,7 @@ export default function OrderTrackingContent({
 
       <div className="mb-6 rounded-2xl bg-white p-5 ring-1 ring-shop-line">
         <h2 className="mb-1 font-display text-base font-bold text-shop-ink">Articles commandés</h2>
-        <OrderItemsList items={order.items} />
+        <OrderItemsList items={order.items} currency={order.currency} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -417,7 +429,7 @@ export default function OrderTrackingContent({
           {order.paiement === "card" && order.paymentStatus === "paid" ? (
             <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-shop-success">✓ Paiement par carte reçu</p>
           ) : null}
-          <OrderTotals subtotal={order.subtotal} discount={order.discount} total={order.total} paymentFee={order.paymentFee} paiement={order.paiement} livraison={order.livraison} shippingWeight={order.shippingWeight} deliveryPaid={order.deliveryPaid} />
+          <OrderTotals subtotal={order.subtotal} discount={order.discount} total={order.total} paymentFee={order.paymentFee} paiement={order.paiement} livraison={order.livraison} shippingWeight={order.shippingWeight} deliveryPaid={order.deliveryPaid} currency={order.currency} />
         </div>
       </div>
 

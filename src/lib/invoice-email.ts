@@ -4,10 +4,8 @@ import { emailConfigured, sendEmail } from "@/lib/email";
 import { renderInvoicePdf } from "@/lib/invoice-pdf";
 import { SHOP_NAME, SHOP_WHATSAPP } from "@/lib/shop-info";
 import { orderFileId, orderLabel } from "@/lib/order-label";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 
-function money(value: unknown) {
-  return `${new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0))} FCFA`;
-}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -29,6 +27,7 @@ export function invoiceFilename(order: Pick<InvoiceOrder, "reference" | "number"
 }
 
 function invoiceEmail(order: InvoiceOrder) {
+  const money = (value: unknown) => formatAmount(Number(value) || 0, orderCurrency(order));
   const rows = order.items
     .map(
       (item) =>

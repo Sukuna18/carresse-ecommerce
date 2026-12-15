@@ -7,7 +7,7 @@
  * PAYPAL_WEBHOOK_ID (facultatif : vérification des notifications PayPal).
  */
 import { BRAND } from "@/config/brand";
-import { xofToEur } from "@/lib/paypal-rate";
+import { paypalEurFor } from "@/lib/paypal-rate";
 import { orderLabel } from "@/lib/order-label";
 
 export { xofToEur, XOF_PER_EUR } from "@/lib/paypal-rate";
@@ -63,11 +63,11 @@ type PayPalOrder = {
 
 /** Crée le paiement PayPal d'une commande ; renvoie la page où le client paie. */
 export async function createPayPalCheckout(
-  order: { reference: string; number?: number | null; total: number },
+  order: { reference: string; number?: number | null; total: number; currency?: string | null; xofRate?: number },
   returnUrl: string,
   cancelUrl: string,
 ) {
-  const eur = xofToEur(order.total);
+  const eur = paypalEurFor(order.total, order.currency, order.xofRate ?? 1);
   const { ok, data } = await call<PayPalOrder & { message?: string }>(
     "POST",
     "/v2/checkout/orders",
@@ -138,8 +138,11 @@ export async function capturePayPalOrder(paypalOrderId: string): Promise<{ captu
 }
 
 /** Le paiement correspond à la commande : même référence, en euros, au moins son montant. */
-export function captureMatches(capture: { currency: string; value: string; reference?: string }, order: { reference: string; total: number }) {
-  return capture.reference === order.reference && capture.currency === "EUR" && Number(capture.value) >= Number(xofToEur(order.total));
+export function captureMatches(
+  capture: { currency: string; value: string; reference?: string },
+  order: { reference: string; total: number; currency?: string | null; xofRate?: number },
+) {
+  return capture.reference === order.reference && capture.currency === "EUR" && Number(capture.value) >= Number(paypalEurFor(order.total, order.currency, order.xofRate ?? 1));
 }
 
 /** Vérifie qu'une notification vient bien de PayPal (signature vérifiée par PayPal). */

@@ -1,6 +1,7 @@
 import { alertNewOrder } from "@/lib/admin-alerts";
 import { INVALID_PHONE, normalizePhoneNumber } from "@/lib/phone";
 import { gpFields } from "@/lib/gp";
+import { fromXof, roundAmount, xofRateFor } from "@/lib/currency";
 import { siteOrigin } from "@/lib/site";
 import { stripeConfigured } from "@/lib/stripe";
 import { after, NextRequest, NextResponse } from "next/server";
@@ -15,7 +16,7 @@ import { sendOrderConfirmationEmail } from "@/lib/order-confirmation-email";
 import { makeOrderReference, OrderError, priceOrderItems } from "@/lib/order-pricing";
 import { evaluatePromo } from "@/lib/storefront/promo";
 import { courierChoice, deliveryChargedOnline, deliveryNeedsAddress, quoteDelivery } from "@/lib/delivery";
-import { enabledMethods } from "@/lib/payments";
+import { enabledMethods, methodsForCurrency } from "@/lib/payments";
 import { paypalConfigured } from "@/lib/paypal";
 import { paymentFeeFor } from "@/lib/payment-fees";
 
@@ -36,6 +37,8 @@ const orderSchema = z.object({
   notes: text(1000).nullish(),
   /** Option de livraison choisie (identifiant de zone, ou « express » / « fret »). */
   livraison: text(60).min(1),
+  /** Devise choisie par le client : la commande est passée et payée dans cette devise. */
+  currency: z.enum(["XOF", "EUR", "MAD"]).optional().default("XOF"),
   /** Envoi par GP : « own » (numéro de son GP) ou « shop » (la boutique lui en trouve un). */
   gpMode: text(10).nullish(),
   gpPhone: text(40).nullish(),
@@ -86,14 +89,16 @@ export async function POST(req: NextRequest) {
   const settings = await getShopSettings();
   // Seuls les moyens configurés (Admin → Réglages, clés Stripe) sont acceptés.
   const cardEnabled = stripeConfigured && Boolean(process.env.STRIPE_PUBLISHABLE_KEY);
-  if (!enabledMethods(settings, cardEnabled, paypalConfigured()).includes(body.paiement)) {
+  const currency = body.currency;
+  const madRate = Number(settings.madRate) || 0;
+  if (!methodsForCurrency(enabledMethods(settings, cardEnabled, paypalConfigured()), currency).includes(body.paiement)) {
     return NextResponse.json({ message: "Ce moyen de paiement n'est pas disponible. Choisissez-en un autre." }, { status: 400 });
   }
 
   // ── Prix depuis la base ────────────────────────────────────────────────
   let priced;
   try {
-    priced = await priceOrderItems(body.items);
+    priced = await priceOrderItems(body.items, currency);
   } catch (e) {
     if (e instanceof OrderError) return NextResponse.json({ message: e.message }, { status: e.status });
     throw e;
@@ -102,7 +107,8 @@ export async function POST(req: NextRequest) {
   // Livraison selon le mode de la boutique (zones à prix fixe, au kilo, ou sur WhatsApp).
   const quote = quoteDelivery(settings, body.livraison, shippingWeight);
   if (!quote) return NextResponse.json({ message: "Choisissez une option de livraison." }, { status: 400 });
-  const shipping = deliveryChargedOnline(settings.deliveryMode) ? quote.fee : 0;
+  // Frais de zone saisis en FCFA : convertis dans la devise de la commande.
+  const shipping = deliveryChargedOnline(settings.deliveryMode) ? fromXof(quote.fee, currency, madRate) : 0;
   const needsAddress = deliveryNeedsAddress(settings.deliveryMode, body.livraison);
   if (needsAddress && (!body.adresse || !body.ville)) {
     return NextResponse.json({ message: "Indiquez votre adresse et votre ville de livraison." }, { status: 400 });
@@ -124,7 +130,7 @@ export async function POST(req: NextRequest) {
 
       if (body.promoCodeId) {
         const promo = await tx.promoCode.findUnique({ where: { id: body.promoCodeId } });
-        const check = evaluatePromo(promo, subtotal);
+        const check = evaluatePromo(promo, subtotal, currency, madRate);
         if (!check.ok) throw new OrderError(`Code promo : ${check.message}`);
         // Incrément conditionnel : deux commandes simultanées ne dépassent pas maxUses.
         const claimed = await tx.promoCode.updateMany({
@@ -165,8 +171,10 @@ export async function POST(req: NextRequest) {
           shipping,
           subtotal,
           discount,
-          paymentFee: paymentFeeFor(settings, body.paiement, subtotal - discount + shipping),
-          total: subtotal - discount + shipping + paymentFeeFor(settings, body.paiement, subtotal - discount + shipping),
+          currency,
+          xofRate: xofRateFor(currency, madRate),
+          paymentFee: paymentFeeFor(settings, body.paiement, subtotal - discount + shipping, currency, madRate),
+          total: roundAmount(subtotal - discount + shipping + paymentFeeFor(settings, body.paiement, subtotal - discount + shipping, currency, madRate), currency),
           items: { create: lines },
         },
         include: { items: true },

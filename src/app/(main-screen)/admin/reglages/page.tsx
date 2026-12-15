@@ -322,7 +322,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <Section title="Devises (affichage)">
           <Field
             label="Taux du dirham : FCFA pour 1 DH"
-            hint={`Devises proposées : FCFA, euro et dirham (Maroc). Le dirham s'affiche d'office aux visiteurs du Maroc. L'euro est à parité fixe (1 € = ${XOF_PER_EUR} FCFA). Le paiement reste en FCFA.`}
+            hint={`Devises proposées : FCFA, euro et dirham (Maroc). Le dirham s'affiche d'office aux visiteurs du Maroc. L'euro est à parité fixe (1 € = ${XOF_PER_EUR} FCFA). Prix en DH et en € : saisis sur chaque produit, sinon calculés (arrondis). En DH ou en €, la commande est payée dans cette devise par PayPal ou à la livraison ; Wave et Orange Money restent en FCFA.`}
           >
             <TextInput inputMode="decimal" value={draft.madRate} onChange={(e) => set({ madRate: e.target.value.replace(/[^\d.,]/g, "") })} />
           </Field>

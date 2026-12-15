@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { emailKey, phoneKey } from "@/lib/customers";
+import { toXof } from "@/lib/currency";
 
 type ClientOrder = {
   id: number;
@@ -7,6 +8,8 @@ type ClientOrder = {
   number: number;
   customerId: number | null;
   total: unknown;
+  currency: string;
+  xofRate: unknown;
   status: string;
   paymentStatus: string;
   createdAt: Date;
@@ -53,6 +56,8 @@ export async function loadClientRows(now = new Date()) {
         number: true,
         customerId: true,
         total: true,
+        currency: true,
+        xofRate: true,
         status: true,
         paymentStatus: true,
         createdAt: true,
@@ -160,7 +165,8 @@ export async function loadClientRows(now = new Date()) {
     const counted = row.orders.filter((order) => order.status !== "CANCELLED");
     // Dépensé = argent reçu : une commande compte une fois payée, jamais avant.
     const paid = counted.filter((order) => order.paymentStatus === "paid");
-    const totalSpent = paid.reduce((sum, order) => sum + Number(order.total), 0);
+    // En FCFA : une commande en DH ou en € compte au taux du jour où elle a été passée.
+    const totalSpent = paid.reduce((sum, order) => sum + toXof(order.total, order.xofRate), 0);
     const profile = [...row.keys].map((key) => profileByKey.get(key)).find(Boolean) ?? null;
     const lastOrderAt = row.orders[0]?.createdAt ?? null;
     const firstOrderAt = row.orders.at(-1)?.createdAt ?? null;
@@ -195,6 +201,7 @@ export async function loadClientRows(now = new Date()) {
         reference: order.reference,
         number: order.number,
         total: Number(order.total),
+        currency: order.currency,
         status: order.status,
         paymentStatus: order.paymentStatus,
         createdAt: order.createdAt,

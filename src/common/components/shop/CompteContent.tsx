@@ -1,8 +1,8 @@
 "use client";
+import { formatAmount, orderCurrency } from "@/lib/currency";
 import PhoneInput from "./PhoneInput";
 import { INVALID_PHONE, isValidPhone } from "@/lib/phone";
 import { PAYMENT_LABELS, isManualMethod } from "@/lib/payments";
-import { usePrice } from "@/store/useCurrencyStore";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -40,6 +40,8 @@ interface Order {
   paiement?: string;
   lot?: { status: string } | null;
   total: string;
+  /** Devise de la commande (FCFA par défaut). */
+  currency?: string | null;
   createdAt: string;
   items: { id: number; productName: string; productImage: string; price: string; quantity: number }[];
 }
@@ -142,7 +144,6 @@ export default function CompteContent() {
 
 /* ---------------- Commandes ---------------- */
 function OrdersTab() {
-  const formatPrice = usePrice();
   const [orders, setOrders] = useState<Order[] | null>(null);
 
   useEffect(() => {
@@ -230,7 +231,7 @@ function OrdersTab() {
               </Link>
             ) : null}
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[0.85rem] font-bold text-shop-ink">{formatPrice(o.total)}</span>
+              <span className="text-[0.85rem] font-bold text-shop-ink">{formatAmount(o.total, orderCurrency(o))}</span>
               <Link href={`/commande/${encodeURIComponent(o.reference)}`} className="text-[0.72rem] font-semibold text-shop-accent hover:underline">
                 Suivre la commande →
               </Link>
