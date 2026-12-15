@@ -84,6 +84,8 @@ export type PricedProduct = {
   compareAt?: number | string | { toString(): string } | null;
   priceMad?: number | string | { toString(): string } | null;
   priceEur?: number | string | { toString(): string } | null;
+  compareAtMad?: number | string | { toString(): string } | null;
+  compareAtEur?: number | string | { toString(): string } | null;
 };
 
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
@@ -98,8 +100,16 @@ export function productPriceIn(product: PricedProduct, currency: Currency, madRa
   if (currency === "XOF") return { price: Math.round(xof), compareAt: compareXof != null ? Math.round(compareXof) : null };
   const own = num(currency === "MAD" ? product.priceMad : product.priceEur);
   const price = own != null && own > 0 ? roundAmount(own, currency) : Math.round(xof / xofRateFor(currency, madRate));
-  const compareAt = compareXof != null && xof > 0 ? Math.round((compareXof * price) / xof) : null;
-  return { price, compareAt };
+  // Prix barré saisi dans la devise, sinon même remise que le prix barré en FCFA.
+  const ownCompare = num(currency === "MAD" ? product.compareAtMad : product.compareAtEur);
+  const compareAt =
+    ownCompare != null && ownCompare > 0
+      ? roundAmount(ownCompare, currency)
+      : compareXof != null && xof > 0
+        ? Math.round((compareXof * price) / xof)
+        : null;
+  // Un prix barré n'a de sens qu'au-dessus du prix.
+  return { price, compareAt: compareAt != null && compareAt > price ? compareAt : null };
 }
 
 const amountFormat = (decimals: boolean) =>

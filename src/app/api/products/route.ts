@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
 
   const body = await req.json();
-  const { name, slug, subtitle, description, price, compareAt, priceMad, priceEur, badge, image, images, category, stock, weight, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
+  const { name, slug, subtitle, description, price, compareAt, priceMad, priceEur, compareAtMad, compareAtEur, badge, image, images, category, stock, weight, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
 
   if (!name?.trim() || !slug?.trim()) {
     return NextResponse.json({ message: "Nom et slug requis" }, { status: 400 });
@@ -71,6 +71,8 @@ export async function POST(req: NextRequest) {
       compareAt: compareAt ? Number(compareAt) : null,
       priceMad: optionalPrice(priceMad),
       priceEur: optionalPrice(priceEur),
+      compareAtMad: optionalPrice(compareAtMad),
+      compareAtEur: optionalPrice(compareAtEur),
       badge: badge?.trim() || null,
       image: image ?? "",
       images: images ?? [],

@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params;
   const body = await req.json();
-  const { name, slug, subtitle, description, price, compareAt, priceMad, priceEur, badge, image, images, category, stock, weight, disabled, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
+  const { name, slug, subtitle, description, price, compareAt, priceMad, priceEur, compareAtMad, compareAtEur, badge, image, images, category, stock, weight, disabled, isNew, isBestSeller, isPreorder, options, collectionIds } = body;
 
   const existing = await prisma.product.findUnique({ where: { id: parseInt(id) } });
   if (!existing) return NextResponse.json({ message: "Produit introuvable" }, { status: 404 });
@@ -47,6 +47,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(compareAt !== undefined && { compareAt: compareAt ? Number(compareAt) : null }),
       ...(priceMad !== undefined && { priceMad: optionalPrice(priceMad) }),
       ...(priceEur !== undefined && { priceEur: optionalPrice(priceEur) }),
+      ...(compareAtMad !== undefined && { compareAtMad: optionalPrice(compareAtMad) }),
+      ...(compareAtEur !== undefined && { compareAtEur: optionalPrice(compareAtEur) }),
       ...(badge !== undefined && { badge: badge?.trim() || null }),
       ...(image !== undefined && { image }),
       ...(images !== undefined && { images }),

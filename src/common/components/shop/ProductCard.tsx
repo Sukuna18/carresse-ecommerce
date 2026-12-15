@@ -25,6 +25,8 @@ export interface Product {
   /** Prix saisis en dirhams / euros (vides : calculés depuis le FCFA). */
   priceMad?: string | number | null;
   priceEur?: string | number | null;
+  compareAtMad?: string | number | null;
+  compareAtEur?: string | number | null;
   badge: string | null;
   image: string;
   category?: string;
@@ -76,7 +78,10 @@ export default function ProductCard({ p }: { p: Product }) {
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
 
   const shop = useShopPrices();
-  const discount = discountOf(p);
+  // Remise dans la devise du visiteur (prix barré DH / € saisi, sinon même remise qu'en FCFA).
+  const unit = shop.unit(p);
+  const compareAt = shop.compareAt(p);
+  const discount = compareAt ? discountOf({ price: unit, compareAt }) : 0;
   const badges = productBadges(p);
 
   const onToggleFavorite = async () => {
@@ -147,10 +152,10 @@ export default function ProductCard({ p }: { p: Product }) {
         <div className="mt-auto flex items-end justify-between gap-2">
           <div className="flex flex-col leading-tight">
             <span className={"text-[1rem] font-extrabold " + (discount > 0 ? "text-shop-accent" : "text-shop-ink")}>
-              {shop.format(shop.unit(p))}
+              {shop.format(unit)}
             </span>
             {discount > 0 && (
-              <span className="text-[0.7rem] text-shop-muted line-through">{shop.format(shop.compareAt(p) ?? 0)}</span>
+              <span className="text-[0.7rem] text-shop-muted line-through">{shop.format(compareAt ?? 0)}</span>
             )}
           </div>
 

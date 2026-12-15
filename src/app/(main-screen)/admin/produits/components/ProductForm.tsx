@@ -75,6 +75,8 @@ type Draft = {
   /** Prix en dirhams et en euros (vides : calculés depuis le FCFA). */
   priceMad: string;
   priceEur: string;
+  compareAtMad: string;
+  compareAtEur: string;
   image: string;
   images: string[];
   category: string;
@@ -97,6 +99,8 @@ type ErrorKey =
   | "description"
   | "price"
   | "compareAt"
+  | "compareAtMad"
+  | "compareAtEur"
   | "badge"
   | "image"
   | "category"
@@ -113,6 +117,8 @@ const ERROR_ORDER: ErrorKey[] = [
   "image",
   "price",
   "compareAt",
+  "compareAtMad",
+  "compareAtEur",
   "stock",
   "weight",
   "options",
@@ -146,6 +152,8 @@ function toDraft(product?: Product): Draft {
     compareAt: product?.compareAt ? String(Number(product.compareAt)) : "",
     priceMad: product?.priceMad ? String(Number(product.priceMad)) : "",
     priceEur: product?.priceEur ? String(Number(product.priceEur)) : "",
+    compareAtMad: product?.compareAtMad ? String(Number(product.compareAtMad)) : "",
+    compareAtEur: product?.compareAtEur ? String(Number(product.compareAtEur)) : "",
     image: product?.image ?? "",
     images: product?.images ?? [],
     category: product?.category ?? "Autre",
@@ -204,6 +212,8 @@ function toPayload(draft: Draft) {
     compareAt: draft.compareAt === "" ? null : Number(draft.compareAt),
     priceMad: draft.priceMad === "" ? null : Number(draft.priceMad),
     priceEur: draft.priceEur === "" ? null : Number(draft.priceEur),
+    compareAtMad: draft.compareAtMad === "" ? null : Number(draft.compareAtMad),
+    compareAtEur: draft.compareAtEur === "" ? null : Number(draft.compareAtEur),
     badge: draft.badge.trim(),
     image: draft.image.trim(),
     images: draft.images,
@@ -219,7 +229,7 @@ function toPayload(draft: Draft) {
   };
 }
 
-function validate(draft: Draft, payload: ReturnType<typeof toPayload>): Errors {
+function validate(draft: Draft, payload: ReturnType<typeof toPayload>, madRate = 0): Errors {
   const errors: Errors = {};
   if (draft.weight.trim() && weightKg(draft) === null) errors.weight = "Poids invalide.";
   else if ((weightKg(draft) ?? 0) > 1000) errors.weight = "Poids trop élevé (1 000 kg maximum).";
@@ -238,6 +248,13 @@ function validate(draft: Draft, payload: ReturnType<typeof toPayload>): Errors {
 
   if (payload.compareAt !== null && payload.compareAt <= payload.price) {
     errors.compareAt = "Le prix barré doit être supérieur au prix.";
+  }
+  // Prix barré en DH / € : au-dessus du prix de la même devise (saisi, sinon calculé).
+  for (const [key, currency] of [["compareAtMad", "MAD"], ["compareAtEur", "EUR"]] as const) {
+    const value = payload[key];
+    const own = currency === "MAD" ? payload.priceMad : payload.priceEur;
+    const unit = own ?? (madRate ? productPriceIn({ price: payload.price }, currency, madRate).price : 0);
+    if (value != null && value <= unit) errors[key] = "Le prix barré doit être supérieur au prix de cette devise.";
   }
 
   const result = productSchema.safeParse(payload);
@@ -334,6 +351,16 @@ export function ProductForm({ product }: { product?: Product }) {
   // Taux du dirham (Réglages) : prix en DH calculé, montré quand le champ est vide.
   const { data: settingsData } = useFetchOne<{ madRate?: number }>("shop-settings", "/settings");
   const madRate = Number(settingsData?.madRate) || 60.7;
+  /** Prix barré DH / € proposé quand le champ est vide : même remise que le prix barré en FCFA. */
+  const compareHint = (currency: "MAD" | "EUR") => {
+    const own = Number(currency === "MAD" ? draft.priceMad : draft.priceEur) || null;
+    const { compareAt } = productPriceIn(
+      { price: draft.price || 0, compareAt: draft.compareAt || null, priceMad: own, priceEur: own },
+      currency,
+      madRate,
+    );
+    return compareAt ? `Calculé : ${compareAt} ${currency === "MAD" ? "DH" : "€"}` : "Facultatif";
+  };
   const collections = collectionsData?.results ?? [];
 
   const { mutateAsync: uploadFile } = useMutationApi<{ url: string }, FormData>("/upload", "POST");
@@ -508,7 +535,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
   async function save() {
     const payload = toPayload(draft);
-    const nextErrors = validate(draft, payload);
+    const nextErrors = validate(draft, payload, madRate);
     setErrors(nextErrors);
     const first = ERROR_ORDER.find((key) => nextErrors[key]);
     if (first) {
@@ -695,7 +722,8 @@ export function ProductForm({ product }: { product?: Product }) {
                   <div className="mt-4 border-t border-[#F1ECE8] pt-4">
                     <p className="text-[0.84rem] font-bold text-[#44403C]">Prix pour le Maroc et l&apos;Europe</p>
                     <p className="mt-1 text-[0.78rem] text-[#78716C]">
-                      Laisser vide : le prix est calculé depuis le FCFA (arrondi). Le client commande et paie dans cette devise.
+                      Laisser vide : calculé depuis le FCFA (arrondi) ; le prix barré garde la même remise qu&apos;en FCFA. Le
+                      client commande et paie dans cette devise.
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <Field label="Prix en dirhams (DH)">
@@ -712,6 +740,22 @@ export function ProductForm({ product }: { product?: Product }) {
                           value={draft.priceEur}
                           onChange={(event) => update({ priceEur: cleanAmount(event.target.value) })}
                           placeholder={draft.price ? `Calculé : ${productPriceIn({ price: draft.price }, "EUR", madRate).price} €` : "Ex. 25"}
+                        />
+                      </Field>
+                      <Field label="Prix barré en dirhams (DH)" error={errors.compareAtMad}>
+                        <TextInput
+                          inputMode="decimal"
+                          value={draft.compareAtMad}
+                          onChange={(event) => update({ compareAtMad: cleanAmount(event.target.value) }, ["compareAtMad"])}
+                          placeholder={compareHint("MAD")}
+                        />
+                      </Field>
+                      <Field label="Prix barré en euros (€)" error={errors.compareAtEur}>
+                        <TextInput
+                          inputMode="decimal"
+                          value={draft.compareAtEur}
+                          onChange={(event) => update({ compareAtEur: cleanAmount(event.target.value) }, ["compareAtEur"])}
+                          placeholder={compareHint("EUR")}
                         />
                       </Field>
                     </div>

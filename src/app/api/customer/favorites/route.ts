@@ -4,7 +4,7 @@ import { getCustomer } from "@/lib/customer-auth";
 
 const PRODUCT_SELECT = {
   id: true, slug: true, name: true, subtitle: true,
-  price: true, compareAt: true, priceMad: true, priceEur: true, badge: true, image: true,
+  price: true, compareAt: true, priceMad: true, priceEur: true, compareAtMad: true, compareAtEur: true, badge: true, image: true,
 } as const;
 
 export async function GET(req: NextRequest) {

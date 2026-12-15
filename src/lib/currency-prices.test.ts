@@ -14,6 +14,14 @@ describe("prix par devise (Caresse)", () => {
     expect(productPriceIn(p, "MAD", madRate)).toEqual({ price: 2801, compareAt: 3295 });
     expect(productPriceIn(p, "EUR", madRate).price).toBe(259);
   });
+  it("prix barré saisi en DH / € utilisé tel quel, sinon même remise ; jamais sous le prix", () => {
+    const p = { price: 170000, compareAt: 200000, priceMad: 2500, compareAtMad: 3000, priceEur: 259.9, compareAtEur: null };
+    expect(productPriceIn(p, "MAD", madRate)).toEqual({ price: 2500, compareAt: 3000 });
+    expect(productPriceIn(p, "EUR", madRate)).toEqual({ price: 259.9, compareAt: 306 });
+    // Promo seulement en dirhams.
+    expect(productPriceIn({ price: 170000, priceMad: 2500, compareAtMad: 2900 }, "MAD", madRate).compareAt).toBe(2900);
+    expect(productPriceIn({ price: 170000, priceMad: 2500, compareAtMad: 2000 }, "MAD", madRate).compareAt).toBeNull();
+  });
   it("conversions et arrondis", () => {
     expect(xofRateFor("EUR", madRate)).toBe(655.957);
     expect(xofRateFor("MAD", madRate)).toBe(60.7);

@@ -125,7 +125,8 @@ save.mutate(body);
   et le serveur encaisse puis vérifie référence et montant avant de passer la commande payée.
   `PAYPAL_WEBHOOK_ID` (facultatif) active la notification de secours `/api/storefront/paypal/webhook`.
 - **Devises (propre à Caresse)** : chaque produit a son prix en FCFA et, facultatifs, `priceMad` / `priceEur`
-  saisis dans l'admin (vides : convertis depuis le FCFA et arrondis, `productPriceIn()`, `src/lib/currency.ts`).
+  saisis dans l'admin, avec leurs prix barrés `compareAtMad` / `compareAtEur` (vides : convertis depuis le FCFA
+  et arrondis, prix barré à la même remise ; `productPriceIn()`, `src/lib/currency.ts`).
   La commande est passée, enregistrée et payée **dans la devise du client** (`Order.currency`) ; `Order.xofRate`
   garde le taux du jour pour ramener ventes, clients et export en FCFA (`toXof()`). En DH ou en € : PayPal et
   paiement à la livraison seulement (`methodsForCurrency()`) ; Wave, Orange Money et carte restent en FCFA.

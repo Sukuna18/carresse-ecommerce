@@ -22,7 +22,7 @@ interface ProductOptionValue { id?: number; value: string; image?: string | null
 interface ProductOption { id?: number; name: string; values: ProductOptionValue[]; }
 interface ProductDetail {
   id: number; slug: string; name: string; subtitle: string; description: string;
-  price: string; compareAt: string | null; priceMad?: string | null; priceEur?: string | null; badge: string | null; image: string; images: string[];
+  price: string; compareAt: string | null; priceMad?: string | null; priceEur?: string | null; compareAtMad?: string | null; compareAtEur?: string | null; badge: string | null; image: string; images: string[];
   category: string; stock: number; weight?: string | null; isNew: boolean; isBestSeller: boolean; isPreorder: boolean; options: ProductOption[];
 }
 type Review = ProductReview;
@@ -73,7 +73,10 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
     );
   }
 
-  const hasPromo = product.compareAt && Number(product.price) < Number(product.compareAt);
+  // Prix et prix barré dans la devise du visiteur.
+  const unitPrice = shop.unit(product);
+  const comparePrice = shop.compareAt(product);
+  const hasPromo = comparePrice != null && unitPrice < comparePrice;
   const avgRating = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
   // Toutes les photos (principale, galerie, puis celles des couleurs), sans doublon.
   const gallery = [
@@ -110,10 +113,10 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-[1.7rem] font-extrabold text-shop-ink sm:text-[2rem]">{shop.format(shop.unit(product))}</span>
-              {hasPromo && <span className="text-[1.05rem] text-shop-muted line-through">{shop.format(shop.compareAt(product) ?? 0)}</span>}
+              {hasPromo && <span className="text-[1.05rem] text-shop-muted line-through">{shop.format(comparePrice ?? 0)}</span>}
               {hasPromo && (
                 <span className="self-center rounded-full bg-shop-accent px-2 py-0.5 text-[0.72rem] font-extrabold text-white">
-                  -{Math.round((1 - Number(product.price) / Number(product.compareAt!)) * 100)} %
+                  -{Math.round((1 - unitPrice / comparePrice!) * 100)} %
                 </span>
               )}
             </div>

@@ -76,6 +76,9 @@ model Product {
   /// Prix en dirhams et en euros saisis par la boutique (vides : calculés depuis le FCFA).
   priceMad    Decimal? @db.Decimal(10, 2)
   priceEur    Decimal? @db.Decimal(10, 2)
+  /** Prix barrés en dirhams / euros (vides : même remise que le prix barré en FCFA). */
+  compareAtMad Decimal? @db.Decimal(10, 2)
+  compareAtEur Decimal? @db.Decimal(10, 2)
   badge       String?
   image       String
   images      String[]

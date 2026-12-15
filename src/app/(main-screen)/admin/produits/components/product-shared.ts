@@ -21,6 +21,8 @@ export interface Product {
   /** Prix saisis en dirhams et en euros (vides : calculés depuis le FCFA). */
   priceMad?: number | string | null;
   priceEur?: number | string | null;
+  compareAtMad?: number | string | null;
+  compareAtEur?: number | string | null;
   badge: string | null;
   image: string;
   images: string[];
