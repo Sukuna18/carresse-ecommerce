@@ -197,7 +197,7 @@ export default function CheckoutContent() {
       window.removeEventListener("pageshow", back);
     };
   }, [paypalLeft]);
-  // En euros ou en dirhams : PayPal et paiement à la livraison (Wave, Orange Money, carte : FCFA).
+  // En dirhams : PayPal et paiement à la livraison ; en euros : PayPal seulement (Wave, Orange Money, carte : FCFA).
   const allMethods: PaymentMethod[] = shopSettings?.paymentMethods ?? [];
   const methods: PaymentMethod[] = methodsForCurrency(allMethods, currency);
   const fcfaOnly = allMethods.filter((m) => !methods.includes(m));

@@ -5,16 +5,16 @@
  * retirés en le quittant. Jamais après un paiement ni quand un reçu attend d'être vérifié.
  */
 import { prisma } from "@/lib/prisma";
-import { PAYMENT_LABELS } from "@/lib/payments";
+import { PAYMENT_LABELS, methodsForCurrency, type PaymentMethod } from "@/lib/payments";
 import { paymentFeeFor, type PaymentFeeSettings } from "@/lib/payment-fees";
 import { formatAmount, orderCurrency, roundAmount } from "@/lib/currency";
 
 type SwitchableOrder = { id: number; paiement: string; paymentFee: unknown; total: unknown; currency?: string | null; xofRate?: unknown };
 
-/** Commande en euros ou en dirhams : seuls PayPal (payé en euros) et le paiement à la livraison. */
-export const FOREIGN_CURRENCY_METHODS = "Cette commande est en euros ou en dirhams : payez-la par PayPal ou à la livraison.";
+/** Commande en dirhams : PayPal (payé en euros) ou à la livraison ; en euros : PayPal seulement. */
+export const FOREIGN_CURRENCY_METHODS = "Cette commande est en euros ou en dirhams : payez-la par PayPal (ou à la livraison pour une commande en dirhams).";
 export function methodAllowedFor(order: { currency?: string | null }, method: string) {
-  return orderCurrency(order) === "XOF" || method === "paypal" || method === "cash";
+  return methodsForCurrency([method as PaymentMethod], orderCurrency(order)).length > 0;
 }
 
 /** Nouveau total et nouveaux frais si la commande est payée avec `to` (sans rien écrire). */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { createProduct, orderBody, setShopSettings } from "../../../../../tests/factories";
 import { jsonRequest, loginAsAdmin, readJson, request } from "../../../../../tests/helpers";
@@ -14,6 +14,8 @@ function foreignBody(productId: number, currency: string, extra: Record<string, 
 }
 
 describe("prix en FCFA, en dirhams et en euros (Caresse)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("prix saisi en dirhams : commande enregistrée en DH, livraison convertie, taux du jour gardé", async () => {
     await setShopSettings({ madRate: 60.7 });
     const product = await createProduct({ price: 170_000 });
@@ -33,12 +35,21 @@ describe("prix en FCFA, en dirhams et en euros (Caresse)", () => {
   it("prix en euros non saisi : calculé depuis le FCFA et arrondi à l'unité", async () => {
     await setShopSettings();
     const product = await createProduct({ price: 170_000 });
-    const res = await POST(jsonRequest("/api/storefront/orders", foreignBody(product.id, "EUR")));
+    vi.stubEnv("PAYPAL_CLIENT_ID", "client-test");
+    vi.stubEnv("PAYPAL_CLIENT_SECRET", "secret-test");
+    const res = await POST(jsonRequest("/api/storefront/orders", foreignBody(product.id, "EUR", { paiement: "paypal" })));
     expect(res.status).toBe(201);
     const { order } = await readJson<Created>(res);
     expect(order.currency).toBe("EUR");
     expect(Number(order.subtotal)).toBe(518); // 2 × 259 €
     expect(Number(order.xofRate)).toBe(655.957);
+  });
+
+  it("paiement à la livraison refusé pour une commande en euros (PayPal seulement)", async () => {
+    await setShopSettings();
+    const product = await createProduct({ price: 10_000 });
+    const res = await POST(jsonRequest("/api/storefront/orders", foreignBody(product.id, "EUR")));
+    expect(res.status).toBe(400);
   });
 
   it("Wave refusé pour une commande en dirhams (Wave et Orange Money se paient en FCFA)", async () => {

@@ -42,8 +42,9 @@ describe("paiement selon la devise", async () => {
   const { paymentFeeFor } = await import("./payment-fees");
   const { paypalEurFor } = await import("./paypal-rate");
   const { evaluatePromo } = await import("./storefront/promo");
-  it("en DH ou en € : PayPal et paiement à la livraison seulement", () => {
+  it("en DH : PayPal et paiement à la livraison ; en € : PayPal seulement", () => {
     expect(methodsForCurrency(["wave", "orange_money", "paypal", "cash"], "MAD")).toEqual(["paypal", "cash"]);
+    expect(methodsForCurrency(["wave", "orange_money", "paypal", "cash"], "EUR")).toEqual(["paypal"]);
     expect(methodsForCurrency(["wave", "paypal"], "XOF")).toEqual(["wave", "paypal"]);
   });
   it("montant PayPal en euros selon la devise de la commande", () => {

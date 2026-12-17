@@ -128,8 +128,8 @@ save.mutate(body);
   saisis dans l'admin, avec leurs prix barrés `compareAtMad` / `compareAtEur` (vides : convertis depuis le FCFA
   et arrondis, prix barré à la même remise ; `productPriceIn()`, `src/lib/currency.ts`).
   La commande est passée, enregistrée et payée **dans la devise du client** (`Order.currency`) ; `Order.xofRate`
-  garde le taux du jour pour ramener ventes, clients et export en FCFA (`toXof()`). En DH ou en € : PayPal et
-  paiement à la livraison seulement (`methodsForCurrency()`) ; Wave, Orange Money et carte restent en FCFA.
+  garde le taux du jour pour ramener ventes, clients et export en FCFA (`toXof()`). En DH : PayPal et
+  paiement à la livraison ; en € : PayPal seulement (`methodsForCurrency()`) ; Wave, Orange Money et carte restent en FCFA.
   Montants d'une commande : `formatAmount(v, orderCurrency(order))`, jamais « FCFA » en dur.
 - `enabledMethods()` décide de ce qui est proposé. La route de commande refuse tout moyen non
   activé.

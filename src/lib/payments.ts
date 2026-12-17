@@ -80,9 +80,10 @@ export function enabledMethods(settings: PaymentSettings, cardEnabled: boolean, 
 
 /**
  * Moyens possibles pour une commande dans cette devise : Wave, Orange Money et la carte encaissent
- * en FCFA ; en euros ou en dirhams, restent PayPal (payé en euros) et le paiement à la livraison.
+ * en FCFA ; en dirhams, restent PayPal (payé en euros) et le paiement à la livraison ; en euros,
+ * PayPal seulement (pas de paiement à la livraison, choix de la cliente).
  */
 export function methodsForCurrency(methods: PaymentMethod[], currency: string): PaymentMethod[] {
   if (currency === "XOF") return methods;
-  return methods.filter((m) => m === "paypal" || m === "cash");
+  return methods.filter((m) => m === "paypal" || (m === "cash" && currency === "MAD"));
 }
